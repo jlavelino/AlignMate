@@ -12,12 +12,12 @@
 
 import { createClient } from '@supabase/supabase-js'
 
-// Supabase configuration - using the same credentials as the main app
-const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://ckkiaqgrlwoikjfgyaqy.supabase.co'
-const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNra2lhcWdybHdvaWtqZmd5YXF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc5OTAzNDEsImV4cCI6MjA3MzU2NjM0MX0.72VPMQ52qxaRzjd6Jth2R3kGp4AcLnYu_WBcFs_a7j4'
+// Supabase configuration from environment variables
+const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
+const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
 
 if (!supabaseUrl || !supabaseKey) {
-  throw new Error('Missing Supabase environment variables')
+  throw new Error('Missing Supabase environment variables (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)')
 }
 
 const supabase = createClient(supabaseUrl, supabaseKey)
@@ -32,13 +32,20 @@ export default async function handler(req, res) {
   }
 
   try {
-    console.log('🏥 Vercel Cron: Starting Supabase keep-alive...')
+    console.log('🏥 Keep-alive: Starting Supabase ping...')
     
-    // Simple query to keep database active
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('count')
-      .limit(1)
+    // Prefer lightweight RPC ping (works cleanly with RLS enabled)
+    let { data, error } = await supabase.rpc('keep_alive_ping')
+
+    // Fallback to profiles query if keep_alive_ping RPC is not yet created
+    if (error) {
+      console.warn('⚠️ RPC keep_alive_ping unavailable, trying profiles query:', error.message)
+      const fallback = await supabase
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+      data = fallback.data
+      error = fallback.error
+    }
     
     if (error) {
       console.error('❌ Keep-alive query failed:', error.message)

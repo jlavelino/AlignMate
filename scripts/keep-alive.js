@@ -12,14 +12,14 @@
 
 import { createClient } from '@supabase/supabase-js'
 
-// Supabase configuration - using the same credentials as the main app
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://ckkiaqgrlwoikjfgyaqy.supabase.co'
-const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNra2lhcWdybHdvaWtqZmd5YXF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc5OTAzNDEsImV4cCI6MjA3MzU2NjM0MX0.72VPMQ52qxaRzjd6Jth2R3kGp4AcLnYu_WBcFs_a7j4'
+// Supabase configuration from environment variables
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
 
 // Validate environment variables
 if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   console.error('❌ Missing Supabase environment variables!')
-  console.error('Required: SUPABASE_URL and SUPABASE_ANON_KEY')
+  console.error('Required: SUPABASE_URL (or VITE_SUPABASE_URL) and SUPABASE_ANON_KEY (or VITE_SUPABASE_ANON_KEY)')
   process.exit(1)
 }
 
@@ -33,11 +33,18 @@ async function keepAlive() {
   try {
     console.log('🏥 Starting Supabase keep-alive check...')
     
-    // Simple query to keep database active
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('count')
-      .limit(1)
+    // Prefer lightweight RPC ping (works cleanly with RLS enabled)
+    let { data, error } = await supabase.rpc('keep_alive_ping')
+
+    // Fallback to profiles head query if RPC is not yet created
+    if (error) {
+      console.warn('⚠️ RPC keep_alive_ping unavailable, trying profiles query:', error.message)
+      const fallback = await supabase
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+      data = fallback.data
+      error = fallback.error
+    }
     
     if (error) {
       console.error('❌ Keep-alive query failed:', error.message)
