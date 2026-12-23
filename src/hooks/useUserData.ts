@@ -96,9 +96,42 @@ export const useUserData = (): UseUserDataReturn => {
         .single()
 
       if (error) {
-        // Handle specific PostgreSQL "not found" error
+        // Handle specific PostgreSQL "not found" error by auto-creating the profile from auth user metadata
         if (error.code === 'PGRST116') {
-          console.warn('FIXED: Profile not found, but NOT redirecting to auth')
+          const meta = session.user.user_metadata || {}
+          const emailPrefix = (session.user.email || 'Cadet').split('@')[0]
+          const fallbackProfile = {
+            id: session.user.id,
+            email: (session.user.email || '').toLowerCase(),
+            first_name: (meta.first_name as string) || emailPrefix,
+            last_name: (meta.last_name as string) || '',
+            id_number: (meta.id_number as string) || null,
+            age: typeof meta.age === 'number' ? meta.age : null,
+            avatar: '/avatars/soldier.png',
+          }
+
+          const { data: createdProfile, error: createError } = await supabase
+            .from('profiles')
+            .upsert([fallbackProfile], { onConflict: 'id' })
+            .select(`
+              id,
+              email,
+              first_name,
+              last_name,
+              id_number,
+              age,
+              avatar,
+              created_at
+            `)
+            .single()
+
+          if (!createError && createdProfile) {
+            setProfile(createdProfile as UserProfile)
+            setLoading(prev => ({ ...prev, profile: false }))
+            return
+          }
+
+          console.error('Failed to auto-create missing profile:', createError)
           setError('Profile not found')
           setLoading(prev => ({ ...prev, profile: false }))
           return

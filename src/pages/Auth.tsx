@@ -113,36 +113,52 @@ const Auth = () => {
         
         const { data, error } = await supabase.auth.signUp({
           email: formData.email,
-          password: formData.password
+          password: formData.password,
+          options: {
+            data: {
+              first_name: formData.firstName.trim(),
+              last_name: formData.lastName.trim(),
+              id_number: formData.idNumber.trim(),
+              age: parseInt(formData.age),
+            },
+          },
         })
 
         if (error) throw error
 
         if (data.user) {
-          toast.loading('📋 Creating tactical profile...', { id: signUpToast })
-          
-          // Manually create profile record
-          const { error: profileError } = await supabase
-            .from('profiles')
-            .insert([
-              {
-                id: data.user.id,
-                first_name: formData.firstName.trim(),
-                last_name: formData.lastName.trim(),
-                email: formData.email.toLowerCase(),
-                id_number: formData.idNumber.trim(),
-                age: parseInt(formData.age)
-              }
-            ])
+          if (data.session) {
+            toast.loading('📋 Creating tactical profile...', { id: signUpToast })
+            
+            // Upsert profile record so it succeeds even if a DB trigger already created it
+            const { error: profileError } = await supabase
+              .from('profiles')
+              .upsert(
+                [
+                  {
+                    id: data.user.id,
+                    first_name: formData.firstName.trim(),
+                    last_name: formData.lastName.trim(),
+                    email: formData.email.toLowerCase(),
+                    id_number: formData.idNumber.trim(),
+                    age: parseInt(formData.age)
+                  }
+                ],
+                { onConflict: 'id' }
+              )
 
-          if (profileError) {
-            console.error('Error creating profile:', profileError)
-            toast.error('⚠️ Profile creation failed, but account created successfully!', { id: signUpToast })
+            if (profileError) {
+              console.error('Error creating profile:', profileError)
+              toast.error('⚠️ Profile creation failed, but account created successfully!', { id: signUpToast })
+            } else {
+              toast.success('🎖️ Welcome to the squad! Profile created successfully!', { id: signUpToast })
+            }
+
+            navigate('/home')
           } else {
-            toast.success('🎖️ Welcome to the squad! Profile created successfully!', { id: signUpToast })
+            toast.success('📧 Account created! Please confirm your email, then sign in.', { id: signUpToast })
+            setIsLogin(true)
           }
-
-          navigate('/home')
         }
       }
     } catch (err: unknown) {

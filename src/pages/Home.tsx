@@ -51,7 +51,8 @@ const Home: React.FC = () => {
     stats,
     recentScans,
     loading,
-    error
+    error,
+    refreshAll
   } = useUserData()
   
   // Local state for avatar selection
@@ -82,8 +83,8 @@ const Home: React.FC = () => {
   }, [])
 
   const handleRetry = useCallback(() => {
-    // Error handling is now managed by the useUserData hook
-  }, [])
+    refreshAll()
+  }, [refreshAll])
 
   // Error state
   if (error && !profile) {
