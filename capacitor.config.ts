@@ -12,11 +12,9 @@ const config: CapacitorConfig = {
       enabled: true
     }
   },
-  // Include model files in the build
+  // Include installed native plugins
   includePlugins: [
-    '@capacitor/filesystem',
-    '@capacitor/camera',
-    '@capacitor/network'
+    '@capacitor/filesystem'
   ]
 };
 

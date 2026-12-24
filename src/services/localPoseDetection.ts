@@ -4,11 +4,13 @@
  * Works offline in both web and mobile (Ionic Capacitor)
  */
 
-import * as ort from "onnxruntime-web";
+import * as ort from "onnxruntime-web/wasm";
 
-// Configure ONNX Runtime for web environment
-ort.env.wasm.wasmPaths =
-  "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
+// Serve ONNX Runtime WASM binary locally from public/ort/ for full offline support.
+// Passing only `{ wasm }` uses the bundled JS glue so Vite never tries to import `.mjs` from `/public`.
+ort.env.wasm.wasmPaths = {
+  wasm: "/ort/ort-wasm-simd-threaded.wasm",
+};
 
 export interface PoseKeypoint {
   x: number;

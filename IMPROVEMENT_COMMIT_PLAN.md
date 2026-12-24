@@ -55,7 +55,7 @@ git push
 
 ---
 
-## Phase 2: Mobile & Offline Stability (3 Commits)
+### Phase 2: Mobile & Offline Stability (3 Commits)
 
 ### Commit 6 — Align Capacitor versions & plugin config
 - **Files:** `package.json`, `package-lock.json`, `capacitor.config.ts`
@@ -165,8 +165,8 @@ git push
 - [x] Commit 3 — Remove unused `yolov8s-pose.onnx` model
 - [x] Commit 4 — Remove unused npm dependencies
 - [ ] Commit 5 — Deduplicate static assets
-- [ ] Commit 6 — Align Capacitor versions & plugin config
-- [ ] Commit 7 — Bundle ONNX Runtime WASM locally
+- [x] Commit 6 — Align Capacitor versions & plugin config
+- [x] Commit 7 — Bundle ONNX Runtime WASM locally
 - [ ] Commit 8 — Remove unused/conflicting Railway API references
 - [ ] Commit 9 — Wire `useScanHistory` hook into `Camera.tsx`
 - [ ] Commit 10 — Wire shared keypoint & skeleton modules
