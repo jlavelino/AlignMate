@@ -163,7 +163,7 @@ git push
 - [x] Commit 1 — Ignore Android build artifacts in ESLint
 - [x] Commit 2 — Remove unused root scratch files
 - [x] Commit 3 — Remove unused `yolov8s-pose.onnx` model
-- [ ] Commit 4 — Remove unused npm dependencies
+- [x] Commit 4 — Remove unused npm dependencies
 - [ ] Commit 5 — Deduplicate static assets
 - [ ] Commit 6 — Align Capacitor versions & plugin config
 - [ ] Commit 7 — Bundle ONNX Runtime WASM locally
