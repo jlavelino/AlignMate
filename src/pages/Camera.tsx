@@ -4,6 +4,7 @@ import { useLoading } from "../contexts/LoadingContext";
 import { useAudio } from "../contexts/AudioContext";
 import toast from "react-hot-toast";
 import { hybridPostureService } from "../services/hybridPostureService";
+import { useScanHistory } from "../hooks/useScanHistory";
 import * as tf from "@tensorflow/tfjs-core";
 import "@tensorflow/tfjs-converter";
 import "@tensorflow/tfjs-backend-cpu";
@@ -147,18 +148,7 @@ interface PostureScoreResult {
   warningKeypointIndices: number[];
 }
 
-// Live Railway API Configuration
-const RAILWAY_API_URL = "https://model-cloud-production.up.railway.app";
 const ESTIMATED_FOOT_EXTENSION = 0.18;
-
-const getWeekStartMonday = (date: Date): Date => {
-  const weekStart = new Date(date);
-  const day = weekStart.getDay();
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  weekStart.setDate(weekStart.getDate() + diffToMonday);
-  weekStart.setHours(0, 0, 0, 0);
-  return weekStart;
-};
 
 export default function Camera() {
   // Helper to map MoveNet (COCO) keypoints to your Custom Keypoints
@@ -739,396 +729,38 @@ export default function Camera() {
     },
   };
 
-  // Function to check API status - test the actual analyze endpoint
+  // Function to check local ONNX posture model availability
   const checkApiStatus = async () => {
     try {
-      console.log("🔍 Checking system status...");
+      console.log("🔍 Checking local posture model status...");
 
-      // Check if local models are available
       const status = hybridPostureService.getStatus();
-
       if (status.localReady) {
         setApiStatus("local");
         console.log("✅ Local models available - offline mode ready");
         return;
       }
 
-      // First try a simple GET request to check if the server is responsive
-      const healthResponse = await fetch(`${RAILWAY_API_URL}/`, {
-        method: "GET",
-        signal: AbortSignal.timeout(5000),
-      });
-
-      if (healthResponse.ok) {
-        console.log("✅ Railway server is responsive");
-
-        // Now test the actual analyze endpoint
-        const response = await fetch(`${RAILWAY_API_URL}/analyze_base64`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            image:
-              "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k=",
-            posture_type: "salutation",
-          }),
-          signal: AbortSignal.timeout(8000),
-        });
-
-        if (response.ok || response.status === 422 || response.status === 400) {
-          setApiStatus("online");
-          console.log("✅ Railway API analyze endpoint is working");
-        } else {
-          setApiStatus("offline");
-          console.log(
-            `⚠️ Railway API analyze endpoint responded with status: ${response.status}`,
-          );
-        }
+      const modelsAvailable =
+        await hybridPostureService.checkLocalModelsAvailable();
+      if (modelsAvailable) {
+        setApiStatus("local");
+        console.log("✅ Local ONNX model file is accessible");
       } else {
         setApiStatus("offline");
-        console.log(
-          `❌ Railway server not responsive: ${healthResponse.status}`,
-        );
+        console.log("⚠️ Local ONNX model file is unavailable");
       }
     } catch (error) {
       setApiStatus("offline");
-      if (error instanceof Error) {
-        console.log("❌ Railway API connection failed:", error.message);
-      } else {
-        console.log("❌ Railway API connection failed:", error);
-      }
+      console.log("❌ Local model status check failed:", error);
     }
   };
 
-  // Function to fetch weekly statistics
-  const fetchWeeklyStats = async (showLoadingIndicator: boolean = false) => {
-    try {
-      if (showLoadingIndicator) {
-        showLoading("📊 STATS UPDATE", "Loading weekly statistics...", {
-          showProgress: true,
-          progress: 0,
-        });
-      }
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session?.user) {
-        if (showLoadingIndicator) hideLoading();
-        return;
-      }
-
-      if (showLoadingIndicator) updateProgress(25);
-
-      // Calculate weekly stats from scan_history directly to avoid table issues
-      const weekStart = getWeekStartMonday(new Date());
-      const weekEnd = new Date(weekStart);
-      weekEnd.setDate(weekEnd.getDate() + 6);
-      weekEnd.setHours(23, 59, 59, 999);
-
-      if (showLoadingIndicator) updateProgress(50);
-
-      const { data: scanData, error } = await supabase
-        .from("scan_history")
-        .select("score, success")
-        .eq("user_id", session.user.id)
-        .gte("created_at", weekStart.toISOString())
-        .lte("created_at", weekEnd.toISOString());
-
-      if (error) {
-        console.error("Error fetching weekly stats from scan_history:", error);
-        if (showLoadingIndicator) hideLoading();
-        return;
-      }
-
-      if (showLoadingIndicator) updateProgress(75);
-
-      const totalScans = scanData?.length || 0;
-      const averageScore =
-        totalScans > 0
-          ? scanData.reduce((sum, scan) => sum + scan.score, 0) / totalScans
-          : 0;
-
-      if (showLoadingIndicator) {
-        updateProgress(100);
-        // Brief delay to show completion
-        await new Promise((resolve) => setTimeout(resolve, 300));
-
-        // Show success toast for manual stats refresh
-        toast.success(
-          `📊 Stats updated! ${totalScans} scans this week (${averageScore.toFixed(1)}% avg)`,
-          {
-            icon: "📈",
-          },
-        );
-      }
-    } catch (error) {
-      console.error("Error in fetchWeeklyStats:", error);
-      if (showLoadingIndicator) {
-        toast.error("❌ Failed to load weekly statistics");
-      }
-    } finally {
-      if (showLoadingIndicator) hideLoading();
-    }
-  };
-
-  // Function to update weekly progress manually
-  const updateWeeklyProgress = async (userId: string) => {
-    try {
-      const weekStart = getWeekStartMonday(new Date());
-      const weekEnd = new Date(weekStart);
-      weekEnd.setDate(weekEnd.getDate() + 6);
-      weekEnd.setHours(23, 59, 59, 999);
-
-      const { data: weekScans, error: statsError } = await supabase
-        .from("scan_history")
-        .select("score, success")
-        .eq("user_id", userId)
-        .gte("created_at", weekStart.toISOString())
-        .lte("created_at", weekEnd.toISOString());
-
-      if (statsError) {
-        console.error("Error fetching week stats:", statsError);
-        return;
-      }
-
-      const totalScans = weekScans?.length || 0;
-      const successfulScans =
-        weekScans?.filter((scan) => scan.success).length || 0;
-      const averageScore =
-        totalScans > 0
-          ? weekScans.reduce((sum, scan) => sum + scan.score, 0) / totalScans
-          : 0;
-
-      // Now actually update the weekly_progress table
-      const { data: existingProgress, error: checkError } = await supabase
-        .from("weekly_progress")
-        .select("*")
-        .eq("user_id", userId)
-        .eq("week_start_date", weekStart.toISOString().split("T")[0])
-        .single();
-
-      if (checkError && checkError.code !== "PGRST116") {
-        // PGRST116 = no rows found
-        console.error("Error checking existing weekly progress:", checkError);
-        return;
-      }
-
-      const progressData = {
-        user_id: userId,
-        week_start_date: weekStart.toISOString().split("T")[0],
-        week_end_date: weekEnd.toISOString().split("T")[0],
-        total_scans: totalScans,
-        successful_scans: successfulScans,
-        average_score: Number(averageScore.toFixed(2)),
-        updated_at: new Date().toISOString(),
-      };
-
-      if (existingProgress) {
-        // Update existing record
-        const { error: updateError } = await supabase
-          .from("weekly_progress")
-          .update(progressData)
-          .eq("user_id", userId)
-          .eq("week_start_date", weekStart.toISOString().split("T")[0]);
-
-        if (updateError) {
-          console.error("Error updating weekly progress:", updateError);
-        } else {
-          console.log("✅ Weekly progress updated successfully:", progressData);
-        }
-      } else {
-        // Insert new record
-        const { error: insertError } = await supabase
-          .from("weekly_progress")
-          .insert([progressData]);
-
-        if (insertError) {
-          console.error("Error inserting weekly progress:", insertError);
-        } else {
-          console.log(
-            "✅ Weekly progress inserted successfully:",
-            progressData,
-          );
-        }
-      }
-
-      console.log("Weekly stats calculated:", {
-        totalScans,
-        successfulScans,
-        averageScore: Number(averageScore.toFixed(2)),
-      });
-    } catch (error) {
-      console.error("Error in updateWeeklyProgress:", error);
-    }
-  };
-
-  // Function to aggregate all previous weeks for a user
-  const aggregateAllWeeklyProgress = async (userId: string) => {
-    try {
-      console.log("🔄 Starting weekly progress aggregation for user:", userId);
-
-      // Get the earliest scan date for this user
-      const { data: earliestScan, error: earliestError } = await supabase
-        .from("scan_history")
-        .select("created_at")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .single();
-
-      if (earliestError || !earliestScan) {
-        console.log("No scan history found for user");
-        return;
-      }
-
-      const earliestDate = new Date(earliestScan.created_at);
-      const currentDate = new Date();
-
-      // Calculate all weeks from earliest scan to current week
-      const weeks = [];
-      let weekStart = getWeekStartMonday(earliestDate);
-
-      while (weekStart <= currentDate) {
-        const weekEnd = new Date(weekStart);
-        weekEnd.setDate(weekEnd.getDate() + 6);
-        weekEnd.setHours(23, 59, 59, 999);
-
-        weeks.push({
-          start: new Date(weekStart),
-          end: new Date(weekEnd),
-        });
-
-        weekStart.setDate(weekStart.getDate() + 7); // Next week
-      }
-
-      console.log(`📊 Processing ${weeks.length} weeks for aggregation`);
-
-      // Process each week
-      for (const week of weeks) {
-        const { data: weekScans, error: scansError } = await supabase
-          .from("scan_history")
-          .select("score, success")
-          .eq("user_id", userId)
-          .gte("created_at", week.start.toISOString())
-          .lte("created_at", week.end.toISOString());
-
-        if (scansError) {
-          console.error(
-            "Error fetching scans for week:",
-            week.start,
-            scansError,
-          );
-          continue;
-        }
-
-        const totalScans = weekScans?.length || 0;
-
-        // Skip weeks with no scans
-        if (totalScans === 0) continue;
-
-        const successfulScans =
-          weekScans?.filter((scan) => scan.success).length || 0;
-        const averageScore =
-          weekScans.reduce((sum, scan) => sum + scan.score, 0) / totalScans;
-
-        // Check if this week already exists in weekly_progress
-        const { data: existingWeek, error: checkError } = await supabase
-          .from("weekly_progress")
-          .select("*")
-          .eq("user_id", userId)
-          .eq("week_start_date", week.start.toISOString().split("T")[0])
-          .single();
-
-        if (checkError && checkError.code !== "PGRST116") {
-          console.error("Error checking existing week:", checkError);
-          continue;
-        }
-
-        const weekData = {
-          user_id: userId,
-          week_start_date: week.start.toISOString().split("T")[0],
-          week_end_date: week.end.toISOString().split("T")[0],
-          total_scans: totalScans,
-          successful_scans: successfulScans,
-          average_score: Number(averageScore.toFixed(2)),
-          updated_at: new Date().toISOString(),
-        };
-
-        if (existingWeek) {
-          // Update existing record
-          const { error: updateError } = await supabase
-            .from("weekly_progress")
-            .update(weekData)
-            .eq("user_id", userId)
-            .eq("week_start_date", week.start.toISOString().split("T")[0]);
-
-          if (updateError) {
-            console.error("Error updating week:", week.start, updateError);
-          } else {
-            console.log(
-              `✅ Updated week ${week.start.toISOString().split("T")[0]}:`,
-              weekData,
-            );
-          }
-        } else {
-          // Insert new record
-          const { error: insertError } = await supabase
-            .from("weekly_progress")
-            .insert([weekData]);
-
-          if (insertError) {
-            console.error("Error inserting week:", week.start, insertError);
-          } else {
-            console.log(
-              `✅ Inserted week ${week.start.toISOString().split("T")[0]}:`,
-              weekData,
-            );
-          }
-        }
-      }
-
-      console.log("🎉 Weekly progress aggregation completed");
-    } catch (error) {
-      console.error("Error in aggregateAllWeeklyProgress:", error);
-    }
-  };
-
-  // Function to check if weekly aggregation should run
-  const checkAndRunWeeklyAggregation = async (userId: string) => {
-    try {
-      const lastRunKey = `weekly_aggregation_last_run_${userId}`;
-      const lastRun = localStorage.getItem(lastRunKey);
-      const currentWeekStart = getWeekStartMonday(new Date());
-
-      let shouldRun = false;
-
-      if (!lastRun) {
-        // Never run before - run full aggregation
-        shouldRun = true;
-        console.log("📅 First time running weekly aggregation");
-      } else {
-        const lastRunDate = new Date(lastRun);
-        const lastRunWeekStart = getWeekStartMonday(lastRunDate);
-
-        // Check if we're in a new week
-        if (currentWeekStart.getTime() > lastRunWeekStart.getTime()) {
-          shouldRun = true;
-          console.log("📅 New week detected, running weekly aggregation");
-        }
-      }
-
-      if (shouldRun) {
-        await aggregateAllWeeklyProgress(userId);
-        localStorage.setItem(lastRunKey, new Date().toISOString());
-      } else {
-        console.log("📅 Weekly aggregation not needed yet");
-      }
-    } catch (error) {
-      console.error("Error in checkAndRunWeeklyAggregation:", error);
-    }
-  };
+  const {
+    fetchWeeklyStats,
+    updateWeeklyProgress,
+    checkAndRunWeeklyAggregation,
+  } = useScanHistory();
 
   // --- 4. INITIALIZATION EFFECT ---
   useEffect(() => {
