@@ -5,100 +5,30 @@ import { useAudio } from "../contexts/AudioContext";
 import toast from "react-hot-toast";
 import { hybridPostureService } from "../services/hybridPostureService";
 import { useScanHistory } from "../hooks/useScanHistory";
+import {
+  IDEAL_KEYPOINTS,
+  IDEAL_MARCHING_VARIANTS,
+} from "../config/idealKeypoints";
+import { mapMoveNetToCustom } from "../utils/keypointUtils";
+import {
+  drawIdealPoseGuide as renderIdealPoseGuide,
+  drawSkeleton,
+} from "../utils/skeletonRenderer";
+import { evaluateAttention } from "../drills/attentionDrill";
+import { evaluateSalutation } from "../drills/salutingDrill";
+import { evaluateMarching } from "../drills/marchingDrill";
+import type {
+  BodyPartCorrection,
+  CustomKeypoint,
+  IdealPoint,
+  PostureScoreResult,
+  RawMoveNetKeypoint,
+} from "../drills/types";
 import * as tf from "@tensorflow/tfjs-core";
 import "@tensorflow/tfjs-converter";
 import "@tensorflow/tfjs-backend-cpu";
 import "@tensorflow/tfjs-backend-webgl";
 import * as poseDetection from "@tensorflow-models/pose-detection";
-
-// Ideal reference keypoints extracted from COCO dataset annotations
-// Format: Your custom 17 keypoints - [Head, Neck, L/R Shoulder, L/R Elbow, L/R Hands, Hips, L/R Glute, L/R Knee, L/R Ankle, L/R Feet]
-// Coordinates normalized and centered to fill the oval guide area properly
-type IdealPoint = { x: number; y: number; confidence: number; name: string };
-
-const IDEAL_MARCHING_LEFT: IdealPoint[] = [
-  { x: 0.5, y: 0.12, confidence: 1.0, name: "Head" },
-  { x: 0.5, y: 0.18, confidence: 1.0, name: "Neck" },
-  { x: 0.4, y: 0.25, confidence: 1.0, name: "Shoulder" },
-  { x: 0.36, y: 0.38, confidence: 1.0, name: "Elbow" },
-  { x: 0.34, y: 0.52, confidence: 1.0, name: "Hands" },
-  { x: 0.6, y: 0.25, confidence: 1.0, name: "Shoulder" },
-  { x: 0.64, y: 0.38, confidence: 1.0, name: "Elbow" },
-  { x: 0.5, y: 0.48, confidence: 1.0, name: "Hips" },
-  { x: 0.66, y: 0.52, confidence: 1.0, name: "Hands" },
-  { x: 0.43, y: 0.5, confidence: 1.0, name: "Glute" },
-  { x: 0.57, y: 0.5, confidence: 1.0, name: "Glute" },
-  { x: 0.42, y: 0.58, confidence: 1.0, name: "Knee" },
-  { x: 0.58, y: 0.67, confidence: 1.0, name: "Knee" },
-  { x: 0.4, y: 0.72, confidence: 1.0, name: "Ankle" },
-  { x: 0.6, y: 0.84, confidence: 1.0, name: "Ankle" },
-  { x: 0.39, y: 0.79, confidence: 1.0, name: "Feet" },
-  { x: 0.62, y: 0.9, confidence: 1.0, name: "Feet" },
-];
-
-const IDEAL_MARCHING_RIGHT: IdealPoint[] = [
-  { x: 0.5, y: 0.12, confidence: 1.0, name: "Head" },
-  { x: 0.5, y: 0.18, confidence: 1.0, name: "Neck" },
-  { x: 0.4, y: 0.25, confidence: 1.0, name: "Shoulder" },
-  { x: 0.36, y: 0.38, confidence: 1.0, name: "Elbow" },
-  { x: 0.34, y: 0.52, confidence: 1.0, name: "Hands" },
-  { x: 0.6, y: 0.25, confidence: 1.0, name: "Shoulder" },
-  { x: 0.64, y: 0.38, confidence: 1.0, name: "Elbow" },
-  { x: 0.5, y: 0.48, confidence: 1.0, name: "Hips" },
-  { x: 0.66, y: 0.52, confidence: 1.0, name: "Hands" },
-  { x: 0.43, y: 0.5, confidence: 1.0, name: "Glute" },
-  { x: 0.57, y: 0.5, confidence: 1.0, name: "Glute" },
-  { x: 0.42, y: 0.67, confidence: 1.0, name: "Knee" },
-  { x: 0.58, y: 0.58, confidence: 1.0, name: "Knee" },
-  { x: 0.4, y: 0.84, confidence: 1.0, name: "Ankle" },
-  { x: 0.6, y: 0.72, confidence: 1.0, name: "Ankle" },
-  { x: 0.38, y: 0.9, confidence: 1.0, name: "Feet" },
-  { x: 0.61, y: 0.79, confidence: 1.0, name: "Feet" },
-];
-
-const IDEAL_MARCHING_VARIANTS = [IDEAL_MARCHING_LEFT, IDEAL_MARCHING_RIGHT];
-
-const IDEAL_KEYPOINTS: Record<string, IdealPoint[]> = {
-  attention: [
-    { x: 0.5, y: 0.12, confidence: 1.0, name: "Head" }, // Head at top center
-    { x: 0.5, y: 0.18, confidence: 1.0, name: "Neck" }, // Neck below head
-    { x: 0.45, y: 0.25, confidence: 1.0, name: "Shoulder" }, // Left shoulder
-    { x: 0.43, y: 0.38, confidence: 1.0, name: "Elbow" }, // Left elbow
-    { x: 0.42, y: 0.52, confidence: 1.0, name: "Hands" }, // Left hand at side
-    { x: 0.55, y: 0.25, confidence: 1.0, name: "Shoulder" }, // Right shoulder
-    { x: 0.57, y: 0.38, confidence: 1.0, name: "Elbow" }, // Right elbow
-    { x: 0.5, y: 0.48, confidence: 1.0, name: "Hips" }, // Hips center
-    { x: 0.58, y: 0.52, confidence: 1.0, name: "Hands" }, // Right hand at side
-    { x: 0.46, y: 0.5, confidence: 1.0, name: "Glute" }, // Left glute
-    { x: 0.54, y: 0.5, confidence: 1.0, name: "Glute" }, // Right glute
-    { x: 0.46, y: 0.65, confidence: 1.0, name: "Knee" }, // Left knee
-    { x: 0.54, y: 0.65, confidence: 1.0, name: "Knee" }, // Right knee
-    { x: 0.46, y: 0.82, confidence: 1.0, name: "Ankle" }, // Left ankle
-    { x: 0.54, y: 0.82, confidence: 1.0, name: "Ankle" }, // Right ankle
-    { x: 0.45, y: 0.9, confidence: 1.0, name: "Feet" }, // Left foot
-    { x: 0.55, y: 0.9, confidence: 1.0, name: "Feet" }, // Right foot
-  ],
-  salutation: [
-    { x: 0.5, y: 0.12, confidence: 1.0, name: "Head" }, // Head at top center
-    { x: 0.5, y: 0.18, confidence: 1.0, name: "Neck" }, // Neck below head
-    { x: 0.45, y: 0.25, confidence: 1.0, name: "Shoulder" }, // Left shoulder
-    { x: 0.43, y: 0.38, confidence: 1.0, name: "Elbow" }, // Left elbow down
-    { x: 0.42, y: 0.52, confidence: 1.0, name: "Hands" }, // Left hand at side
-    { x: 0.57, y: 0.25, confidence: 1.0, name: "Shoulder" }, // Right shoulder
-    { x: 0.65, y: 0.2, confidence: 1.0, name: "Elbow" }, // Right elbow raised (salute position)
-    { x: 0.5, y: 0.48, confidence: 1.0, name: "Hips" }, // Hips center
-    { x: 0.55, y: 0.13, confidence: 1.0, name: "Hands" }, // Right hand at forehead (SALUTE)
-    { x: 0.46, y: 0.5, confidence: 1.0, name: "Glute" }, // Left glute
-    { x: 0.54, y: 0.5, confidence: 1.0, name: "Glute" }, // Right glute
-    { x: 0.46, y: 0.65, confidence: 1.0, name: "Knee" }, // Left knee
-    { x: 0.54, y: 0.65, confidence: 1.0, name: "Knee" }, // Right knee
-    { x: 0.46, y: 0.82, confidence: 1.0, name: "Ankle" }, // Left ankle
-    { x: 0.54, y: 0.82, confidence: 1.0, name: "Ankle" }, // Right ankle
-    { x: 0.45, y: 0.9, confidence: 1.0, name: "Feet" }, // Left foot
-    { x: 0.55, y: 0.9, confidence: 1.0, name: "Feet" }, // Right foot
-  ],
-  marching: IDEAL_MARCHING_LEFT,
-};
 
 interface PostureType {
   title: string;
@@ -127,193 +57,7 @@ interface PostureTypes {
   [key: string]: PostureType;
 }
 
-// Real-time posture correction feedback types
-type CorrectionSeverity = "good" | "warning" | "error" | "fail";
-
-interface BodyPartCorrection {
-  bodyPart: string;
-  icon: string;
-  status: CorrectionSeverity;
-  suggestion: string;
-  deduction: number;
-}
-
-interface PostureScoreResult {
-  score: number;
-  passed: boolean;
-  corrections: BodyPartCorrection[];
-  /** Indices of keypoints belonging to body parts with errors */
-  errorKeypointIndices: number[];
-  /** Indices of keypoints belonging to body parts with warnings */
-  warningKeypointIndices: number[];
-}
-
-const ESTIMATED_FOOT_EXTENSION = 0.18;
-
 export default function Camera() {
-  // Helper to map MoveNet (COCO) keypoints to your Custom Keypoints
-  // --- 1. KEYPOINT MAPPING (Normalizes Pixels to 0-1) ---
-  const mapMoveNetToCustom = (
-    keypoints: poseDetection.Keypoint[],
-    width: number,
-    height: number,
-  ) => {
-    const getKeypoint = (name: string) =>
-      keypoints.find((kp) => kp.name === name);
-
-    const nose = getKeypoint("nose");
-    const leftEye = getKeypoint("left_eye");
-    const rightEye = getKeypoint("right_eye");
-    const leftEar = getKeypoint("left_ear");
-    const rightEar = getKeypoint("right_ear");
-    const leftShoulder = getKeypoint("left_shoulder");
-    const rightShoulder = getKeypoint("right_shoulder");
-    const leftElbow = getKeypoint("left_elbow");
-    const rightElbow = getKeypoint("right_elbow");
-    const leftWrist = getKeypoint("left_wrist");
-    const rightWrist = getKeypoint("right_wrist");
-    const leftHip = getKeypoint("left_hip");
-    const rightHip = getKeypoint("right_hip");
-    const leftKnee = getKeypoint("left_knee");
-    const rightKnee = getKeypoint("right_knee");
-    const leftAnkle = getKeypoint("left_ankle");
-    const rightAnkle = getKeypoint("right_ankle");
-
-    const facePoints = [nose, leftEye, rightEye, leftEar, rightEar].filter(
-      (p): p is NonNullable<typeof p> => Boolean(p && (p.score ?? 0) > 0.2),
-    );
-
-    if ((!leftShoulder && !rightShoulder) || (!leftHip && !rightHip)) {
-      return [];
-    }
-
-    // Normalization helper
-    const norm = (val: number, max: number) => {
-      if (!max || max <= 0) return 0;
-      return Math.max(0, Math.min(1, val / max));
-    };
-
-    const resolvedLeftShoulder = leftShoulder ?? rightShoulder;
-    const resolvedRightShoulder = rightShoulder ?? leftShoulder;
-    const resolvedLeftHip = leftHip ?? rightHip;
-    const resolvedRightHip = rightHip ?? leftHip;
-
-    const shoulderCenter = {
-      x: ((resolvedLeftShoulder?.x ?? 0) + (resolvedRightShoulder?.x ?? 0)) / 2,
-      y: ((resolvedLeftShoulder?.y ?? 0) + (resolvedRightShoulder?.y ?? 0)) / 2,
-      score:
-        ((resolvedLeftShoulder?.score ?? 0) +
-          (resolvedRightShoulder?.score ?? 0)) /
-        2,
-    };
-    const hipCenter = {
-      x: ((resolvedLeftHip?.x ?? 0) + (resolvedRightHip?.x ?? 0)) / 2,
-      y: ((resolvedLeftHip?.y ?? 0) + (resolvedRightHip?.y ?? 0)) / 2,
-      score:
-        ((resolvedLeftHip?.score ?? 0) + (resolvedRightHip?.score ?? 0)) / 2,
-    };
-    const torsoHeightPx = Math.max(
-      18,
-      Math.abs(hipCenter.y - shoulderCenter.y),
-    );
-
-    // Midpoint helper
-    const midPoint = (p1: any, p2: any, name: string) => ({
-      x: norm((p1.x + p2.x) / 2, width),
-      y: norm((p1.y + p2.y) / 2, height),
-      confidence: ((p1.score ?? 0) + (p2.score ?? 0)) / 2,
-      name,
-    });
-
-    // Point creation helper
-    const createPoint = (p: any, name: string) => ({
-      x: norm(p.x, width),
-      y: norm(p.y, height),
-      confidence: p.score ?? 0,
-      name,
-    });
-
-    const createFallbackPoint = (primary: any, fallback: any, name: string) =>
-      createPoint(
-        primary ?? {
-          x: fallback.x,
-          y: fallback.y,
-          score: Math.max(0.12, (fallback.score ?? 0) * 0.6),
-        },
-        name,
-      );
-
-    const headPoint =
-      facePoints.length > 0
-        ? {
-            x:
-              facePoints.reduce((sum, point) => sum + point.x, 0) /
-              facePoints.length,
-            y:
-              facePoints.reduce((sum, point) => sum + point.y, 0) /
-              facePoints.length,
-            score:
-              facePoints.reduce((sum, point) => sum + (point.score || 0), 0) /
-              facePoints.length,
-          }
-        : {
-            x: shoulderCenter.x,
-            y: Math.max(0, shoulderCenter.y - torsoHeightPx * 0.45),
-            score: Math.max(0.2, shoulderCenter.score),
-          };
-
-    // MoveNet does not provide toe/foot keypoints.
-    // Estimate feet by extending the knee->ankle direction slightly downward.
-    const estimateFootPoint = (ankle: any, knee: any, name: string) => {
-      if (!ankle) return null;
-      const dx = knee ? ankle.x - knee.x : 0;
-      const dy = knee ? ankle.y - knee.y : Math.max(18, height * 0.03);
-      const extension = ESTIMATED_FOOT_EXTENSION;
-      const footX = ankle.x + dx * extension;
-      const footY = ankle.y + dy * extension;
-
-      return {
-        x: norm(Math.max(0, Math.min(width, footX)), width),
-        y: norm(Math.max(0, Math.min(height, footY)), height),
-        confidence: ankle.score,
-        name,
-      };
-    };
-
-    const leftFoot = estimateFootPoint(leftAnkle, leftKnee, "Feet");
-    const rightFoot = estimateFootPoint(rightAnkle, rightKnee, "Feet");
-
-    return [
-      createPoint(headPoint, "Head"),
-      midPoint(resolvedLeftShoulder, resolvedRightShoulder, "Neck"),
-      createPoint(resolvedLeftShoulder, "Shoulder"),
-      createFallbackPoint(leftElbow, resolvedLeftShoulder, "Elbow"),
-      createFallbackPoint(
-        leftWrist,
-        leftElbow ?? resolvedLeftShoulder,
-        "Hands",
-      ),
-      createPoint(resolvedRightShoulder, "Shoulder"),
-      createFallbackPoint(rightElbow, resolvedRightShoulder, "Elbow"),
-      midPoint(resolvedLeftHip, resolvedRightHip, "Hips"),
-      createFallbackPoint(
-        rightWrist,
-        rightElbow ?? resolvedRightShoulder,
-        "Hands",
-      ),
-      createPoint(resolvedLeftHip, "Glute"),
-      createPoint(resolvedRightHip, "Glute"),
-      createFallbackPoint(leftKnee, resolvedLeftHip, "Knee"),
-      createFallbackPoint(rightKnee, resolvedRightHip, "Knee"),
-      createFallbackPoint(leftAnkle, leftKnee ?? resolvedLeftHip, "Ankle"),
-      createFallbackPoint(rightAnkle, rightKnee ?? resolvedRightHip, "Ankle"),
-      leftFoot ??
-        createFallbackPoint(leftAnkle, leftKnee ?? resolvedLeftHip, "Feet"),
-      rightFoot ??
-        createFallbackPoint(rightAnkle, rightKnee ?? resolvedRightHip, "Feet"),
-    ];
-  };
-
   const detectorRef = useRef<poseDetection.PoseDetector | null>(null);
   const tfBackendRef = useRef<string>("webgl");
   // --- 1. DEFINE MOVENET LOADER ---
@@ -340,7 +84,7 @@ export default function Camera() {
           }
         } catch (backendError) {
           console.warn(
-            `⚠️ Failed to initialize TF backend: ${backend}`,
+            `âš ï¸ Failed to initialize TF backend: ${backend}`,
             backendError,
           );
         }
@@ -375,12 +119,12 @@ export default function Camera() {
           });
           detectorLoaded = true;
           console.log(
-            `✅ MoveNet loaded (${modelType}) on backend: ${tfBackendRef.current}`,
+            `âœ… MoveNet loaded (${modelType}) on backend: ${tfBackendRef.current}`,
           );
           break;
         } catch (modelError) {
           lastDetectorError = modelError;
-          console.warn(`⚠️ MoveNet model failed: ${modelType}`, modelError);
+          console.warn(`âš ï¸ MoveNet model failed: ${modelType}`, modelError);
         }
       }
 
@@ -391,7 +135,7 @@ export default function Camera() {
         );
       }
     } catch (err) {
-      console.error("❌ Failed to load MoveNet:", err);
+      console.error("âŒ Failed to load MoveNet:", err);
       toast.error("Failed to load AI Model");
     }
   };
@@ -732,12 +476,12 @@ export default function Camera() {
   // Function to check local ONNX posture model availability
   const checkApiStatus = async () => {
     try {
-      console.log("🔍 Checking local posture model status...");
+      console.log("ðŸ” Checking local posture model status...");
 
       const status = hybridPostureService.getStatus();
       if (status.localReady) {
         setApiStatus("local");
-        console.log("✅ Local models available - offline mode ready");
+        console.log("âœ… Local models available - offline mode ready");
         return;
       }
 
@@ -745,14 +489,14 @@ export default function Camera() {
         await hybridPostureService.checkLocalModelsAvailable();
       if (modelsAvailable) {
         setApiStatus("local");
-        console.log("✅ Local ONNX model file is accessible");
+        console.log("âœ… Local ONNX model file is accessible");
       } else {
         setApiStatus("offline");
-        console.log("⚠️ Local ONNX model file is unavailable");
+        console.log("âš ï¸ Local ONNX model file is unavailable");
       }
     } catch (error) {
       setApiStatus("offline");
-      console.log("❌ Local model status check failed:", error);
+      console.log("âŒ Local model status check failed:", error);
     }
   };
 
@@ -767,7 +511,7 @@ export default function Camera() {
     if (!hasSelectedDrill) return;
 
     const initializeCamera = async () => {
-      showLoading("🏗️ INITIALIZING SYSTEM", "Loading posture AI & Camera...", {
+      showLoading("ðŸ—ï¸ INITIALIZING SYSTEM", "Loading posture AI & Camera...", {
         showProgress: true,
         progress: 0,
       });
@@ -776,11 +520,11 @@ export default function Camera() {
         updateProgress(20);
 
         // [SKELETON VISUALIZATION] Keep MoveNet loaded for live skeleton overlay.
-        console.log("🔄 Initializing MoveNet skeleton visualizer...");
+        console.log("ðŸ”„ Initializing MoveNet skeleton visualizer...");
         await loadMoveNet();
 
         // [SCORING UPGRADE] Hybrid/local scorer remains the source of score/save logic.
-        console.log("🔄 Initializing hybrid/local posture scorer...");
+        console.log("ðŸ”„ Initializing hybrid/local posture scorer...");
         // [DETECTION FIX] Load ONNX posture model before any real-time analysis.
         // Without this, hybrid service returns fallback (0% / no person detected).
         await hybridPostureService.initialize("nano");
@@ -855,7 +599,7 @@ export default function Camera() {
           data: { session },
         } = await supabase.auth.getSession();
         if (session?.user) {
-          console.log("🗓️ Checking if weekly aggregation is needed...");
+          console.log("ðŸ—“ï¸ Checking if weekly aggregation is needed...");
           await checkAndRunWeeklyAggregation(session.user.id);
         }
       } catch (error) {
@@ -888,7 +632,7 @@ export default function Camera() {
   useEffect(() => {
     if (isScanning) {
       showLoading(
-        "🎯 TACTICAL SCAN IN PROGRESS...",
+        "ðŸŽ¯ TACTICAL SCAN IN PROGRESS...",
         "Capturing image data...",
         { showProgress: true, progress: 0 },
       );
@@ -944,8 +688,8 @@ export default function Camera() {
 
       const hasBackDetected = !!backCamera || videoDevices.length > 1;
       setHasBackCamera(hasBackDetected);
-      console.log("📷 Available cameras:", videoDevices.length);
-      console.log("📷 Back camera detected:", hasBackDetected);
+      console.log("ðŸ“· Available cameras:", videoDevices.length);
+      console.log("ðŸ“· Back camera detected:", hasBackDetected);
       return { hasBackCamera: hasBackDetected };
     } catch (error) {
       console.error("Error detecting cameras:", error);
@@ -956,14 +700,14 @@ export default function Camera() {
   // Function to switch camera
   const switchCamera = async () => {
     playButtonClick();
-    showLoading("📹 CAMERA SWITCH", "Switching camera view...", {
+    showLoading("ðŸ“¹ CAMERA SWITCH", "Switching camera view...", {
       showProgress: true,
       progress: 0,
     });
 
     const newCamera = currentCamera === "front" ? "back" : "front";
     setCurrentCamera(newCamera);
-    console.log("🔄 Switching to", newCamera, "camera");
+    console.log("ðŸ”„ Switching to", newCamera, "camera");
 
     updateProgress(50);
 
@@ -976,13 +720,13 @@ export default function Camera() {
 
       // Show success toast
       playSuccess();
-      toast.success(`📹 Camera switched to ${newCamera} view!`, {
-        icon: newCamera === "front" ? "🤳" : "📷",
+      toast.success(`ðŸ“¹ Camera switched to ${newCamera} view!`, {
+        icon: newCamera === "front" ? "ðŸ¤³" : "ðŸ“·",
       });
     } catch (error) {
       console.error("Error switching camera:", error);
       playError();
-      toast.error("❌ Failed to switch camera. Please try again.");
+      toast.error("âŒ Failed to switch camera. Please try again.");
     } finally {
       hideLoading();
     }
@@ -1217,7 +961,7 @@ export default function Camera() {
   };
 
   const captureImage = (): string | null => {
-    console.log("📸 Capturing image at:", new Date().toLocaleTimeString());
+    console.log("ðŸ“¸ Capturing image at:", new Date().toLocaleTimeString());
     if (!videoRef.current) return null;
 
     const canvas = document.createElement("canvas");
@@ -1234,42 +978,7 @@ export default function Camera() {
 
   // Draw ideal reference pose as guide overlay (shown BEFORE/DURING detection)
   const drawIdealPoseGuide = () => {
-    if (!canvasRef.current || !videoRef.current) return;
-
-    const canvas = canvasRef.current;
-    const video = videoRef.current;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    // Render in display pixels (with DPR scaling) so lines stay visible on mobile.
-    const displayWidth = Math.max(
-      1,
-      Math.round(canvas.clientWidth || video.clientWidth || video.videoWidth),
-    );
-    const displayHeight = Math.max(
-      1,
-      Math.round(
-        canvas.clientHeight || video.clientHeight || video.videoHeight,
-      ),
-    );
-    const dpr =
-      typeof window !== "undefined" && window.devicePixelRatio
-        ? window.devicePixelRatio
-        : 1;
-    const targetWidth = Math.round(displayWidth * dpr);
-    const targetHeight = Math.round(displayHeight * dpr);
-
-    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
-      canvas.width = targetWidth;
-      canvas.height = targetHeight;
-    }
-
-    const scaleX = canvas.width / displayWidth;
-    const scaleY = canvas.height / displayHeight;
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-
-    // Clear previous drawing
-    ctx.clearRect(0, 0, displayWidth, displayHeight);
+    renderIdealPoseGuide(canvasRef.current, videoRef.current);
   };
 
   // Start/stop real-time detection
@@ -1278,7 +987,7 @@ export default function Camera() {
 
     if (isRealTimeActive) {
       // Stop real-time detection
-      console.log("🛑 STOPPING real-time detection...");
+      console.log("ðŸ›‘ STOPPING real-time detection...");
 
       // Update ref FIRST to stop async operations immediately
       isRealTimeActiveRef.current = false;
@@ -1313,10 +1022,10 @@ export default function Camera() {
       // Show ideal pose guide when detection stops
       setTimeout(() => drawIdealPoseGuide(), 100);
 
-      console.log("✅ Real-time detection STOPPED");
+      console.log("âœ… Real-time detection STOPPED");
     } else {
       // Start real-time detection
-      console.log("▶️ STARTING real-time detection...");
+      console.log("â–¶ï¸ STARTING real-time detection...");
 
       // [SKELETON VISUALIZATION] Ensure MoveNet is available each time
       // the cadet starts real-time mode (recovery after hot-reload/dispose).
@@ -1343,7 +1052,7 @@ export default function Camera() {
       smoothedScoreRef.current = 0;
       autoSaveCountRef.current = 0;
       lastStatsRefreshRef.current = 0;
-      console.log("✅ Real-time detection STARTED");
+      console.log("âœ… Real-time detection STARTED");
     }
   };
 
@@ -1371,7 +1080,7 @@ export default function Camera() {
       if (scanError) {
         console.error("Error saving scan result:", scanError);
       } else {
-        console.log("✅ Posture result saved to database");
+        console.log("âœ… Posture result saved to database");
         // Throttle expensive aggregate refresh to reduce UI lag.
         const now = Date.now();
         if (now - lastStatsRefreshRef.current >= STATS_REFRESH_INTERVAL) {
@@ -1395,7 +1104,7 @@ export default function Camera() {
 
     const now = Date.now();
     if (now - lastManualSaveAtRef.current < MANUAL_LIVE_SAVE_COOLDOWN_MS) {
-      toast("Please wait a few seconds before saving again.", { icon: "⏱️" });
+      toast("Please wait a few seconds before saving again.", { icon: "â±ï¸" });
       return;
     }
 
@@ -1415,7 +1124,7 @@ export default function Camera() {
       lastLiveSaveReminderAtRef.current = now;
       playSuccess();
       toast.success(
-        `💾 Saved ${currentPosture.toUpperCase()} result (${liveScore}%)`,
+        `ðŸ’¾ Saved ${currentPosture.toUpperCase()} result (${liveScore}%)`,
       );
     } catch (error) {
       console.error("Error in handleManualLiveSave:", error);
@@ -1455,7 +1164,7 @@ export default function Camera() {
     const now = Date.now();
     if (now - lastLiveSaveReminderAtRef.current >= LIVE_SAVE_REMINDER_MS) {
       toast("Tap Save Result to record weekly stats.", {
-        icon: "💾",
+        icon: "ðŸ’¾",
         duration: 2500,
       });
       lastLiveSaveReminderAtRef.current = now;
@@ -1464,11 +1173,11 @@ export default function Camera() {
 
   const handleScan = async (): Promise<void> => {
     const scanId = Date.now();
-    console.log(`🎯 Starting scan #${scanId}`);
+    console.log(`ðŸŽ¯ Starting scan #${scanId}`);
 
     // Prevent multiple simultaneous scans
     if (isScanning) {
-      console.log(`🚫 Scan #${scanId} blocked - scan already in progress`);
+      console.log(`ðŸš« Scan #${scanId} blocked - scan already in progress`);
       return;
     }
 
@@ -1505,11 +1214,11 @@ export default function Camera() {
 
       updateProgress(50);
 
-      // Use Hybrid Posture Service (Local Models → API → Fallback)
+      // Use Hybrid Posture Service (Local Models â†’ API â†’ Fallback)
       let scanResult;
 
       console.log(
-        "🚀 Analyzing posture with hybrid service... (SCAN ID:",
+        "ðŸš€ Analyzing posture with hybrid service... (SCAN ID:",
         Date.now(),
         ")",
       );
@@ -1524,7 +1233,7 @@ export default function Camera() {
 
         // Log actual model score
         console.log(
-          `✅ Scan complete | Score: ${hybridResult.overall_score}% | Source: ${hybridResult.source} | Model: ${hybridResult.model_used} | Confidence: ${(hybridResult.confidence * 100).toFixed(0)}%`,
+          `âœ… Scan complete | Score: ${hybridResult.overall_score}% | Source: ${hybridResult.source} | Model: ${hybridResult.model_used} | Confidence: ${(hybridResult.confidence * 100).toFixed(0)}%`,
         );
 
         scanResult = {
@@ -1532,7 +1241,7 @@ export default function Camera() {
           score: hybridResult.overall_score,
           feedback:
             hybridResult.feedback +
-            ` [${hybridResult.source === "local" ? "📱 Local AI" : hybridResult.source === "api" ? "☁️ Cloud API" : "🔄 Offline"}]`,
+            ` [${hybridResult.source === "local" ? "ðŸ“± Local AI" : hybridResult.source === "api" ? "â˜ï¸ Cloud API" : "ðŸ”„ Offline"}]`,
           posture: currentPosture,
           confidence: hybridResult.confidence,
           recommendations: hybridResult.recommendations,
@@ -1540,7 +1249,7 @@ export default function Camera() {
           image: imageData,
         };
       } catch (error) {
-        console.error("❌ Hybrid service failed completely:", error);
+        console.error("âŒ Hybrid service failed completely:", error);
 
         updateProgress(60);
 
@@ -1548,7 +1257,7 @@ export default function Camera() {
         scanResult = {
           success: false,
           score: 0,
-          feedback: `Unable to analyze posture - detection failed [⚠️ Error]`,
+          feedback: `Unable to analyze posture - detection failed [âš ï¸ Error]`,
           posture: currentPosture,
           confidence: 0,
           recommendations: [
@@ -1561,7 +1270,7 @@ export default function Camera() {
           image: imageData,
         };
 
-        console.log("❌ Detection failed, returning zero score");
+        console.log("âŒ Detection failed, returning zero score");
       }
 
       updateProgress(85);
@@ -1570,16 +1279,16 @@ export default function Camera() {
 
       // Show toast notification based on scan result
       if (scanResult.success) {
-        toast.success(`🎯 EXCELLENT POSTURE! Score: ${scanResult.score}%`, {
+        toast.success(`ðŸŽ¯ EXCELLENT POSTURE! Score: ${scanResult.score}%`, {
           duration: 5000,
-          icon: "🏆",
+          icon: "ðŸ†",
         });
       } else {
         toast.error(
-          `📊 Posture needs improvement. Score: ${scanResult.score}%`,
+          `ðŸ“Š Posture needs improvement. Score: ${scanResult.score}%`,
           {
             duration: 5000,
-            icon: "💪",
+            icon: "ðŸ’ª",
           },
         );
       }
@@ -1604,7 +1313,7 @@ export default function Camera() {
 
           if (scanError) {
             console.error("Error saving scan result:", scanError);
-            toast.error("⚠️ Scan completed but failed to save to history", {
+            toast.error("âš ï¸ Scan completed but failed to save to history", {
               duration: 4000,
             });
             setScanResult({
@@ -1623,9 +1332,9 @@ export default function Camera() {
             // Show database save success (only for successful scans to avoid spam)
             if (scanResult.success) {
               setTimeout(() => {
-                toast.success("💾 Scan result saved to history!", {
+                toast.success("ðŸ’¾ Scan result saved to history!", {
                   duration: 3000,
-                  icon: "✅",
+                  icon: "âœ…",
                 });
               }, 1000); // Delay to not interfere with main scan result toast
             }
@@ -1634,7 +1343,7 @@ export default function Camera() {
       } catch (dbError) {
         console.error("Error saving scan result:", dbError);
         toast.error(
-          "🔌 Database connection error. Scan completed but not saved.",
+          "ðŸ”Œ Database connection error. Scan completed but not saved.",
           {
             duration: 5000,
           },
@@ -1661,7 +1370,7 @@ export default function Camera() {
         posture: currentPosture,
       });
     } finally {
-      console.log(`✅ Scan completed, setting isScanning to false`);
+      console.log(`âœ… Scan completed, setting isScanning to false`);
       setIsScanning(false);
       hideLoading();
     }
@@ -1670,7 +1379,7 @@ export default function Camera() {
   // Legacy countdown scan function (kept for potential future use)
   // const handleScanWithCountdown = () => {
   //   if (isScanning || scanCountdown !== null) {
-  //     console.log('🚫 Scan or countdown already in progress, ignoring...')
+  //     console.log('ðŸš« Scan or countdown already in progress, ignoring...')
   //     return
   //   }
   //   setScanCountdown(5)
@@ -1764,7 +1473,7 @@ export default function Camera() {
                   ></div>
                   <span className="text-xs text-emerald-100">
                     {apiStatus === "local"
-                      ? "📱 Local AI"
+                      ? "ðŸ“± Local AI"
                       : apiStatus === "online"
                         ? "API Online"
                         : apiStatus === "offline"
@@ -1783,13 +1492,13 @@ export default function Camera() {
                   title={isMusicEnabled ? "Music On" : "Music Off"}
                 >
                   <span className="text-xl">
-                    {isMusicEnabled ? "🔊" : "🔇"}
+                    {isMusicEnabled ? "ðŸ”Š" : "ðŸ”‡"}
                   </span>
                 </button>
 
                 {/* Camera Tips */}
                 <div className="hidden sm:flex items-center space-x-1 px-2 py-1 rounded-lg bg-blue-900/30 border border-blue-500/20">
-                  <span className="text-blue-400 text-xs">💡</span>
+                  <span className="text-blue-400 text-xs">ðŸ’¡</span>
                   <span className="text-blue-200 text-xs">
                     Use manual zoom controls
                   </span>
@@ -1798,10 +1507,10 @@ export default function Camera() {
                 <span className="text-xs text-emerald-200">Enhanced AI</span>
               </div>
               <h1 className="text-2xl font-black text-center text-white mb-1">
-                🎯 TACTICAL POSTURE SCANNER
+                ðŸŽ¯ TACTICAL POSTURE SCANNER
               </h1>
               <p className="text-emerald-100 text-center text-xs font-medium">
-                Portrait Mode • 9:16 Body Scanning • Railway API
+                Portrait Mode â€¢ 9:16 Body Scanning â€¢ Railway API
               </p>
             </div>
           </div>
@@ -1826,10 +1535,10 @@ export default function Camera() {
                     entries.length % 2 === 1 && index === entries.length - 1;
                   const drillIcon =
                     key === "salutation"
-                      ? "🫡"
+                      ? "ðŸ«¡"
                       : key === "marching"
-                        ? "🚶"
-                        : "🧍";
+                        ? "ðŸš¶"
+                        : "ðŸ§";
 
                   return (
                     <button
@@ -1851,7 +1560,7 @@ export default function Camera() {
                       </div>
                       {isActive && (
                         <span className="absolute top-3 right-3 w-8 h-8 rounded-full bg-emerald-400 text-slate-900 font-black flex items-center justify-center">
-                          ✓
+                          âœ“
                         </span>
                       )}
                     </button>
@@ -1929,7 +1638,7 @@ export default function Camera() {
                       onClick={retryCamera}
                       className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white px-6 py-3 rounded-xl font-bold hover:from-emerald-600 hover:to-emerald-700 transition-all duration-300 shadow-lg"
                     >
-                      🔄 {cameraError.action}
+                      ðŸ”„ {cameraError.action}
                     </button>
                   </div>
                 </div>
@@ -1991,7 +1700,7 @@ export default function Camera() {
                         aria-label={`Switch to ${currentCamera === "front" ? "back" : "front"} camera`}
                       >
                         <span className="text-lg">
-                          {currentCamera === "front" ? "📷" : "🤳"}
+                          {currentCamera === "front" ? "ðŸ“·" : "ðŸ¤³"}
                         </span>
                       </button>
                     )}
@@ -2004,16 +1713,16 @@ export default function Camera() {
                         title="Back"
                         className="bg-slate-800/95 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-md border border-slate-500/70 pointer-events-auto"
                       >
-                        ←
+                        â†
                       </button>
 
                       <div className="justify-self-center bg-slate-900/90 backdrop-blur rounded-lg px-3 py-2 border border-emerald-500/30 max-w-full">
                         <div className="text-emerald-400 text-sm font-bold text-center whitespace-nowrap overflow-hidden text-ellipsis">
                           {currentPosture === "salutation" &&
-                            "🫡 SALUTATION POSE"}
-                          {currentPosture === "marching" && "🚶 MARCHING POSE"}
+                            "ðŸ«¡ SALUTATION POSE"}
+                          {currentPosture === "marching" && "ðŸš¶ MARCHING POSE"}
                           {currentPosture === "attention" &&
-                            "🧍 ATTENTION POSE"}
+                            "ðŸ§ ATTENTION POSE"}
                         </div>
                       </div>
 
@@ -2037,7 +1746,7 @@ export default function Camera() {
                               : "bg-emerald-600/90 hover:bg-emerald-500 border-emerald-400 text-white"
                         }`}
                       >
-                        {isSavingLiveResult ? "Saving..." : "💾 Save"}
+                        {isSavingLiveResult ? "Saving..." : "ðŸ’¾ Save"}
                       </button>
                     </div>
 
@@ -2054,7 +1763,7 @@ export default function Camera() {
                             <div
                               className={`px-2 py-1 text-[9px] font-black tracking-wider ${livePassed ? "bg-emerald-600/80 text-emerald-50" : "bg-red-600/70 text-red-50"}`}
                             >
-                              {livePassed ? "✅ PASS" : "❌ FAIL"} — POSTURE
+                              {livePassed ? "âœ… PASS" : "âŒ FAIL"} â€” POSTURE
                             </div>
                             <div className="px-1.5 py-1 space-y-px max-h-[35vh] overflow-y-auto">
                               {liveCorrections.map((c, i) => (
@@ -2069,7 +1778,7 @@ export default function Camera() {
                                     <span className="font-bold">
                                       {c.bodyPart}
                                     </span>
-                                    <span className="mx-0.5 opacity-50">—</span>
+                                    <span className="mx-0.5 opacity-50">â€”</span>
                                     <span className="opacity-90">
                                       {c.suggestion}
                                     </span>
@@ -2159,12 +1868,12 @@ export default function Camera() {
                       <div className="text-center">
                         <div className="w-16 h-16 mx-auto mb-4 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin"></div>
                         <p className="text-emerald-400 font-bold">
-                          🔍 INITIALIZING {currentCamera.toUpperCase()}{" "}
+                          ðŸ” INITIALIZING {currentCamera.toUpperCase()}{" "}
                           CAMERA...
                         </p>
                         {hasBackCamera && (
                           <p className="text-emerald-300 text-xs mt-2">
-                            📷 {availableCameras.length} camera
+                            ðŸ“· {availableCameras.length} camera
                             {availableCameras.length !== 1 ? "s" : ""} detected
                           </p>
                         )}
@@ -2179,7 +1888,7 @@ export default function Camera() {
                           <div className="flex items-center space-x-3">
                             <div className="w-8 h-8 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin"></div>
                             <span className="text-emerald-400 font-bold text-lg">
-                              🔍 SCANNING POSTURE...
+                              ðŸ” SCANNING POSTURE...
                             </span>
                           </div>
                         </div>
@@ -2255,7 +1964,7 @@ export default function Camera() {
                       {scanResult.image && (
                         <div className="mb-5">
                           <div className="text-xs text-slate-400 font-bold mb-2">
-                            📸 CAPTURED FRAME
+                            ðŸ“¸ CAPTURED FRAME
                           </div>
                           <img
                             src={scanResult.image}
@@ -2271,7 +1980,7 @@ export default function Camera() {
                         scanResult.recommendations.length > 0 && (
                           <div className="mb-6">
                             <h4 className="text-emerald-400 text-sm font-bold mb-2">
-                              📋 RECOMMENDATIONS:
+                              ðŸ“‹ RECOMMENDATIONS:
                             </h4>
                             <ul className="text-slate-300 text-xs space-y-1">
                               {scanResult.recommendations.map((rec, index) => (
@@ -2280,7 +1989,7 @@ export default function Camera() {
                                   className="flex items-start space-x-2"
                                 >
                                   <span className="text-emerald-400 mt-0.5">
-                                    •
+                                    â€¢
                                   </span>
                                   <span>{rec}</span>
                                 </li>
@@ -2292,7 +2001,7 @@ export default function Camera() {
                         onClick={resetScan}
                         className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 text-white py-4 px-4 rounded-xl font-black hover:from-emerald-600 hover:to-emerald-700 transition-all duration-300 shadow-2xl shadow-emerald-500/25"
                       >
-                        🔄 RESCAN POSTURE
+                        ðŸ”„ RESCAN POSTURE
                       </button>
                     </div>
                   </div>
@@ -2328,1450 +2037,18 @@ export default function Camera() {
   );
 }
 
-// Calculate posture score (move above usage)
+// Calculate posture score using modular drill evaluators
 function calculateScore(
-  customKeypoints: { x: number; y: number; confidence: any; name: string }[],
-  ideal: { x: number; y: number; confidence: number; name: string }[],
+  customKeypoints: CustomKeypoint[],
+  ideal: IdealPoint[],
   postureType: string,
-  rawMoveNetKeypoints?: {
-    x: number;
-    y: number;
-    score?: number;
-    name?: string;
-  }[],
+  rawMoveNetKeypoints?: RawMoveNetKeypoint[],
 ): PostureScoreResult {
-  const corrections: BodyPartCorrection[] = [];
-  const errorKeypointIndices: number[] = [];
-  const warningKeypointIndices: number[] = [];
-
-  if (customKeypoints.length === 0 || ideal.length === 0) {
-    return {
-      score: 0,
-      passed: false,
-      corrections: [],
-      errorKeypointIndices: [],
-      warningKeypointIndices: [],
-    };
-  }
-
-  let totalDistance = 0;
-  let validPoints = 0;
-
-  for (let i = 0; i < Math.min(customKeypoints.length, ideal.length); i++) {
-    const current = customKeypoints[i];
-    const idealPoint = ideal[i];
-
-    if (current.confidence > 0.3) {
-      const dx = current.x - idealPoint.x;
-      const dy = current.y - idealPoint.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      totalDistance += distance;
-      validPoints++;
-    }
-  }
-
-  if (validPoints === 0) {
-    return {
-      score: 0,
-      passed: false,
-      corrections: [],
-      errorKeypointIndices: [],
-      warningKeypointIndices: [],
-    };
-  }
-
-  const averageDistance = totalDistance / validPoints;
-  let score = Math.max(0, Math.min(100, 100 - averageDistance * 100));
-  const visibilityThreshold = 0.3;
-  const visiblePointCount = customKeypoints.filter(
-    (point) => point.confidence > visibilityThreshold,
-  ).length;
-
-  // Pose-specific hard gates to prevent "wrong movement, high score"
-  // from getting a good result just because full-body landmarks are visible.
-  const kp = (index: number) => customKeypoints[index];
-  const visible = (index: number, min = visibilityThreshold) => {
-    const point = kp(index);
-    return Boolean(point && point.confidence > min);
-  };
-
-  // Index mapping from mapMoveNetToCustom return order
-  const HEAD = 0;
-  const LEFT_SHOULDER = 2;
-  const LEFT_ELBOW = 3;
-  const LEFT_HAND = 4;
-  const RIGHT_SHOULDER = 5;
-  const RIGHT_ELBOW = 6;
-  const HIPS_CENTER = 7;
-  const RIGHT_HAND = 8;
-  const LEFT_HIP = 9;
-  const RIGHT_HIP = 10;
-  const LEFT_KNEE = 11;
-  const RIGHT_KNEE = 12;
-  const LEFT_ANKLE = 13;
-  const RIGHT_ANKLE = 14;
-
-  let scoreCap = 100;
-  let ruleScore = 0;
-
-  const jointAngle = (
-    a: { x: number; y: number },
-    b: { x: number; y: number },
-    c: { x: number; y: number },
-  ) => {
-    const radians =
-      Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
-    let angle = Math.abs((radians * 180) / Math.PI);
-    if (angle > 180) angle = 360 - angle;
-    return angle;
-  };
-
-  // Global visibility quality gates:
-  // prevent high scores when too few landmarks are visible.
-  if (visiblePointCount < 8) {
-    scoreCap = Math.min(scoreCap, 30);
-  } else if (visiblePointCount < 10) {
-    scoreCap = Math.min(scoreCap, 50);
-  } else if (visiblePointCount < 12) {
-    scoreCap = Math.min(scoreCap, 70);
-  }
-
-  // Side-view heuristic: body appears narrow in x-axis vs torso height.
-  let isSideView = false;
-  if (
-    visible(HEAD, 0.35) &&
-    visible(HIPS_CENTER, 0.35) &&
-    visible(LEFT_SHOULDER, 0.3) &&
-    visible(RIGHT_SHOULDER, 0.3) &&
-    visible(LEFT_HIP, 0.3) &&
-    visible(RIGHT_HIP, 0.3)
-  ) {
-    const head = kp(HEAD);
-    const hips = kp(HIPS_CENTER);
-    const torsoHeight = Math.max(0.12, Math.abs(hips.y - head.y));
-    const shoulderWidth = Math.abs(kp(LEFT_SHOULDER).x - kp(RIGHT_SHOULDER).x);
-    const hipWidth = Math.abs(kp(LEFT_HIP).x - kp(RIGHT_HIP).x);
-    const bodyWidthRatio = Math.max(shoulderWidth, hipWidth) / torsoHeight;
-    isSideView = bodyWidthRatio < 0.24;
-  }
-
   if (postureType === "salutation") {
-    // ===== STRICT PROPER SALUTATION (HAND SALUTE) VALIDATION =====
-    let saluteDeductions = 0;
-    let hardFail = false;
-
-    const saluteRequiredVisible =
-      visible(RIGHT_HAND, 0.3) &&
-      visible(RIGHT_SHOULDER, 0.3) &&
-      visible(HEAD, 0.3) &&
-      visible(RIGHT_ELBOW, 0.3);
-    if (!saluteRequiredVisible) {
-      scoreCap = Math.min(scoreCap, 40);
-    }
-
-    // Body-size references
-    const salShoulderW =
-      visible(LEFT_SHOULDER, 0.3) && visible(RIGHT_SHOULDER, 0.3)
-        ? Math.abs(kp(LEFT_SHOULDER).x - kp(RIGHT_SHOULDER).x)
-        : 0;
-    const salTorsoH =
-      visible(HEAD, 0.3) && visible(HIPS_CENTER, 0.3)
-        ? Math.max(0.05, Math.abs(kp(HIPS_CENTER).y - kp(HEAD).y))
-        : 0.25;
-
-    // --- HAND-TO-HEAD: right hand near right eyebrow ---
-    if (
-      visible(RIGHT_HAND, 0.3) &&
-      visible(HEAD, 0.3) &&
-      visible(RIGHT_SHOULDER, 0.3)
-    ) {
-      const rHand = kp(RIGHT_HAND),
-        head = kp(HEAD),
-        rShoulder = kp(RIGHT_SHOULDER);
-      const handRaised = rHand.y < rShoulder.y;
-      const saluteRefX = head.x + (rShoulder.x - head.x) * 0.25;
-      const saluteRefY = head.y;
-      const handToRefDist = Math.sqrt(
-        Math.pow(rHand.x - saluteRefX, 2) + Math.pow(rHand.y - saluteRefY, 2),
-      );
-      const handToRefRatio = handToRefDist / salTorsoH;
-      const handFarAboveHead = rHand.y < head.y - salTorsoH * 0.2;
-      const handBelowForehead = rHand.y > head.y + salTorsoH * 0.2;
-      const handOnTopOfHead =
-        rHand.y < head.y - salTorsoH * 0.1 &&
-        Math.abs(rHand.x - head.x) <
-          (salShoulderW > 0.02 ? salShoulderW * 0.3 : 0.04);
-
-      if (!handRaised) {
-        saluteDeductions += 25;
-        hardFail = true;
-        corrections.push({
-          bodyPart: "Salute Hand",
-          icon: "🖐️",
-          status: "fail",
-          suggestion: "Raise right hand to forehead",
-          deduction: 25,
-        });
-        errorKeypointIndices.push(RIGHT_HAND);
-      } else if (handOnTopOfHead) {
-        saluteDeductions += 20;
-        hardFail = true;
-        corrections.push({
-          bodyPart: "Salute Hand",
-          icon: "🖐️",
-          status: "fail",
-          suggestion: "Hand is on top of head - bring to right eyebrow",
-          deduction: 20,
-        });
-        errorKeypointIndices.push(RIGHT_HAND);
-      } else if (handToRefRatio > 0.55) {
-        saluteDeductions += 20;
-        hardFail = true;
-        corrections.push({
-          bodyPart: "Salute Hand",
-          icon: "🖐️",
-          status: "fail",
-          suggestion: "Hand is too far from forehead",
-          deduction: 20,
-        });
-        errorKeypointIndices.push(RIGHT_HAND);
-      } else if (handFarAboveHead) {
-        saluteDeductions += 15;
-        corrections.push({
-          bodyPart: "Salute Hand",
-          icon: "🖐️",
-          status: "error",
-          suggestion: "Hand is too high - align near right eyebrow",
-          deduction: 15,
-        });
-        errorKeypointIndices.push(RIGHT_HAND);
-      } else if (handBelowForehead) {
-        saluteDeductions += 15;
-        corrections.push({
-          bodyPart: "Salute Hand",
-          icon: "🖐️",
-          status: "error",
-          suggestion: "Raise right hand higher toward forehead",
-          deduction: 15,
-        });
-        errorKeypointIndices.push(RIGHT_HAND);
-      } else if (handToRefRatio > 0.35) {
-        saluteDeductions += 8;
-        corrections.push({
-          bodyPart: "Salute Hand",
-          icon: "🖐️",
-          status: "warning",
-          suggestion: "Align forefinger near right eyebrow",
-          deduction: 8,
-        });
-        warningKeypointIndices.push(RIGHT_HAND);
-      } else {
-        corrections.push({
-          bodyPart: "Salute Hand",
-          icon: "🖐️",
-          status: "good",
-          suggestion: "Hand at forehead - correct",
-          deduction: 0,
-        });
-      }
-
-      // Attention-like detection
-      const rHip = visible(RIGHT_HIP, 0.3) ? kp(RIGHT_HIP) : kp(HIPS_CENTER);
-      const handAtHipLevel = rHand.y > rHip.y - salTorsoH * 0.05;
-      const handNearHip =
-        salShoulderW > 0.02
-          ? Math.abs(rHand.x - rHip.x) < salShoulderW * 0.5
-          : Math.abs(rHand.x - rHip.x) < 0.1;
-      if (handAtHipLevel && handNearHip) {
-        scoreCap = Math.min(scoreCap, 20);
-      }
-    } else {
-      saluteDeductions += 25;
-      hardFail = true;
-      corrections.push({
-        bodyPart: "Salute Hand",
-        icon: "🖐️",
-        status: "fail",
-        suggestion: "Right hand not detected - raise hand to forehead",
-        deduction: 25,
-      });
-    }
-
-    // --- ELBOW ---
-    if (
-      visible(RIGHT_ELBOW, 0.3) &&
-      visible(RIGHT_SHOULDER, 0.3) &&
-      visible(RIGHT_HAND, 0.3)
-    ) {
-      const rElbow = kp(RIGHT_ELBOW),
-        rShoulder = kp(RIGHT_SHOULDER),
-        rHand = kp(RIGHT_HAND);
-      const elbowDropRatio = (rElbow.y - rShoulder.y) / salTorsoH;
-      const forearmAngle = jointAngle(rShoulder, rElbow, rHand);
-      if (elbowDropRatio > 0.25) {
-        saluteDeductions += 15;
-        hardFail = true;
-        corrections.push({
-          bodyPart: "Elbow",
-          icon: "💪",
-          status: "fail",
-          suggestion: "Raise your right elbow higher",
-          deduction: 15,
-        });
-        errorKeypointIndices.push(RIGHT_ELBOW);
-      } else if (elbowDropRatio > 0.12) {
-        saluteDeductions += 10;
-        corrections.push({
-          bodyPart: "Elbow",
-          icon: "💪",
-          status: "error",
-          suggestion: "Keep elbow slightly forward and up",
-          deduction: 10,
-        });
-        errorKeypointIndices.push(RIGHT_ELBOW);
-      } else {
-        corrections.push({
-          bodyPart: "Elbow",
-          icon: "💪",
-          status: "good",
-          suggestion: "Elbow position correct",
-          deduction: 0,
-        });
-      }
-      if (forearmAngle < 20 || forearmAngle > 100) {
-        saluteDeductions += 10;
-        corrections.push({
-          bodyPart: "Forearm",
-          icon: "📐",
-          status: "error",
-          suggestion: "Adjust forearm angle - aim for ~45°",
-          deduction: 10,
-        });
-      }
-    }
-
-    // --- HEAD ---
-    if (
-      visible(HEAD, 0.3) &&
-      visible(LEFT_SHOULDER, 0.3) &&
-      visible(RIGHT_SHOULDER, 0.3)
-    ) {
-      const head = kp(HEAD);
-      const scX = (kp(LEFT_SHOULDER).x + kp(RIGHT_SHOULDER).x) / 2;
-      const headOff = Math.abs(head.x - scX);
-      const headOffRatio =
-        salShoulderW > 0.02 ? headOff / salShoulderW : headOff / 0.1;
-      if (headOffRatio > 0.45) {
-        saluteDeductions += 10;
-        corrections.push({
-          bodyPart: "Head",
-          icon: "🧠",
-          status: "error",
-          suggestion: "Face straight forward while saluting",
-          deduction: 10,
-        });
-        errorKeypointIndices.push(HEAD);
-      } else if (headOffRatio > 0.25) {
-        saluteDeductions += 5;
-        corrections.push({
-          bodyPart: "Head",
-          icon: "🧠",
-          status: "warning",
-          suggestion: "Keep head centered",
-          deduction: 5,
-        });
-      } else {
-        corrections.push({
-          bodyPart: "Head",
-          icon: "🧠",
-          status: "good",
-          suggestion: "Head position correct",
-          deduction: 0,
-        });
-      }
-    }
-
-    // --- SHOULDERS ---
-    if (visible(LEFT_SHOULDER, 0.3) && visible(RIGHT_SHOULDER, 0.3)) {
-      const sDiff = Math.abs(kp(LEFT_SHOULDER).y - kp(RIGHT_SHOULDER).y);
-      const sDiffRatio = salTorsoH > 0.05 ? sDiff / salTorsoH : sDiff / 0.05;
-      if (sDiffRatio > 0.15) {
-        saluteDeductions += 10;
-        corrections.push({
-          bodyPart: "Shoulders",
-          icon: "💪",
-          status: "error",
-          suggestion: "Level both shoulders while saluting",
-          deduction: 10,
-        });
-        errorKeypointIndices.push(LEFT_SHOULDER, RIGHT_SHOULDER);
-      } else {
-        corrections.push({
-          bodyPart: "Shoulders",
-          icon: "💪",
-          status: "good",
-          suggestion: "Shoulders level",
-          deduction: 0,
-        });
-      }
-    }
-
-    // --- BODY VERTICALITY ---
-    if (visible(HEAD, 0.3) && visible(HIPS_CENTER, 0.3)) {
-      const head = kp(HEAD),
-        hips = kp(HIPS_CENTER);
-      const leanR =
-        Math.abs(head.x - hips.x) / Math.max(0.05, Math.abs(hips.y - head.y));
-      if (leanR >= 0.3) {
-        saluteDeductions += 15;
-        hardFail = true;
-        corrections.push({
-          bodyPart: "Body",
-          icon: "🧍",
-          status: "fail",
-          suggestion: "Stand upright while saluting",
-          deduction: 15,
-        });
-        errorKeypointIndices.push(HEAD, HIPS_CENTER);
-      } else if (leanR >= 0.15) {
-        saluteDeductions += 10;
-        corrections.push({
-          bodyPart: "Body",
-          icon: "🧍",
-          status: "error",
-          suggestion: "Maintain upright posture",
-          deduction: 10,
-        });
-      } else {
-        corrections.push({
-          bodyPart: "Body",
-          icon: "🧍",
-          status: "good",
-          suggestion: "Torso upright",
-          deduction: 0,
-        });
-      }
-    }
-
-    // --- LEFT ARM: at side ---
-    if (
-      visible(LEFT_HAND, 0.3) &&
-      visible(LEFT_SHOULDER, 0.3) &&
-      visible(HIPS_CENTER, 0.3)
-    ) {
-      const lH = kp(LEFT_HAND),
-        lS = kp(LEFT_SHOULDER),
-        hips = kp(HIPS_CENTER);
-      const lXOff =
-        salShoulderW > 0.02
-          ? Math.abs(lH.x - lS.x) / salShoulderW
-          : Math.abs(lH.x - lS.x) / 0.1;
-      const lHandDown = lH.y > hips.y - salTorsoH * 0.08;
-      if (!lHandDown || lXOff > 0.7) {
-        saluteDeductions += 10;
-        corrections.push({
-          bodyPart: "Left Arm",
-          icon: "🤲",
-          status: "error",
-          suggestion: "Keep left arm straight at your side",
-          deduction: 10,
-        });
-        errorKeypointIndices.push(LEFT_HAND, LEFT_ELBOW);
-      } else {
-        corrections.push({
-          bodyPart: "Left Arm",
-          icon: "🤲",
-          status: "good",
-          suggestion: "Left arm at side",
-          deduction: 0,
-        });
-      }
-    }
-
-    // --- TWO-HAND SALUTE REJECTION ---
-    if (
-      visible(LEFT_HAND, 0.3) &&
-      visible(LEFT_SHOULDER, 0.3) &&
-      visible(HEAD, 0.3)
-    ) {
-      const lH = kp(LEFT_HAND),
-        lS = kp(LEFT_SHOULDER),
-        head = kp(HEAD);
-      const leftRaised = lH.y < lS.y;
-      const leftNearHead =
-        Math.sqrt(Math.pow(lH.x - head.x, 2) + Math.pow(lH.y - head.y, 2)) /
-          salTorsoH <
-        0.4;
-      if (leftRaised && leftNearHead) {
-        saluteDeductions += 20;
-        hardFail = true;
-        corrections.push({
-          bodyPart: "Wrong Hand",
-          icon: "🚫",
-          status: "fail",
-          suggestion: "Salute with RIGHT hand only",
-          deduction: 20,
-        });
-        errorKeypointIndices.push(LEFT_HAND, LEFT_ELBOW);
-      }
-    }
-
-    ruleScore = Math.max(0, 100 - saluteDeductions);
-    if (hardFail) {
-      scoreCap = Math.min(scoreCap, 25);
-    }
-    if (!saluteRequiredVisible) {
-      scoreCap = Math.min(scoreCap, 40);
-    }
-  } else if (postureType === "attention") {
-    // ===== STRICT PROPER ATTENTION POSTURE VALIDATION =====
-    let attentionDeductions = 0;
-    let hardFail = false;
-
-    const attentionRequiredVisible =
-      visible(LEFT_HAND, 0.3) &&
-      visible(RIGHT_HAND, 0.3) &&
-      visible(HIPS_CENTER, 0.3) &&
-      visible(LEFT_SHOULDER, 0.3) &&
-      visible(RIGHT_SHOULDER, 0.3);
-
-    if (!attentionRequiredVisible) {
-      scoreCap = Math.min(scoreCap, 40);
-    }
-
-    // --- HEAD ---
-    // --- HEAD (position + rotation + tilt) ---
-    if (
-      visible(HEAD, 0.3) &&
-      visible(LEFT_SHOULDER, 0.3) &&
-      visible(RIGHT_SHOULDER, 0.3)
-    ) {
-      const head = kp(HEAD);
-      const scX = (kp(LEFT_SHOULDER).x + kp(RIGHT_SHOULDER).x) / 2;
-      const headOff = Math.abs(head.x - scX);
-      let headDeduction = 0;
-      let headSeverity: CorrectionSeverity = "good";
-      let headSuggestion = "Head position correct";
-
-      // 1) Horizontal displacement check
-      if (headOff >= 0.1) {
-        headDeduction = 20;
-        headSeverity = "fail";
-        headSuggestion = "Face straight forward";
-        hardFail = true;
-      } else if (headOff >= 0.06) {
-        headDeduction = 20;
-        headSeverity = "error";
-        headSuggestion = "Keep your head level and centered";
-      } else if (headOff >= 0.04) {
-        headDeduction = 10;
-        headSeverity = "warning";
-        headSuggestion = "Align your head to the center";
-      }
-
-      // 2) Head ROTATION detection via raw MoveNet ear/eye keypoints
-      if (rawMoveNetKeypoints && rawMoveNetKeypoints.length >= 5) {
-        const rawLEye = rawMoveNetKeypoints[1];
-        const rawREye = rawMoveNetKeypoints[2];
-        const rawLEar = rawMoveNetKeypoints[3];
-        const rawREar = rawMoveNetKeypoints[4];
-        const lEyeConf = rawLEye?.score ?? 0;
-        const rEyeConf = rawREye?.score ?? 0;
-        const lEarConf = rawLEar?.score ?? 0;
-        const rEarConf = rawREar?.score ?? 0;
-
-        // Ear confidence asymmetry: if one ear is much less visible, head is turned
-        const earConfDiff = Math.abs(lEarConf - rEarConf);
-        const minEarConf = Math.min(lEarConf, rEarConf);
-        const earAsymmetry =
-          (lEarConf > 0.15 || rEarConf > 0.15) &&
-          (earConfDiff > 0.35 || minEarConf < 0.15);
-
-        // Eye confidence asymmetry
-        const eyeConfDiff = Math.abs(lEyeConf - rEyeConf);
-        const eyeAsymmetry =
-          (lEyeConf > 0.2 || rEyeConf > 0.2) && eyeConfDiff > 0.3;
-
-        // 3) Head TILT detection via eye vertical difference
-        let headTilted = false;
-        if (lEyeConf > 0.3 && rEyeConf > 0.3) {
-          const eyeYDiff = Math.abs(rawLEye.y - rawREye.y);
-          const eyeXSpan = Math.abs(rawLEye.x - rawREye.x);
-          if (eyeXSpan > 0) {
-            const tiltRatio = eyeYDiff / eyeXSpan;
-            if (tiltRatio > 0.35) {
-              headTilted = true;
-            }
-          }
-        }
-
-        // Apply rotation/tilt penalties (upgrade severity if worse than position check)
-        const headRotated = earAsymmetry || eyeAsymmetry;
-        const headStronglyRotated = earAsymmetry && eyeAsymmetry;
-
-        if (headStronglyRotated && headDeduction < 20) {
-          headDeduction = 20;
-          headSeverity = "error";
-          headSuggestion = "Face straight forward";
-        } else if (headRotated && headDeduction < 15) {
-          headDeduction = 15;
-          headSeverity = headSeverity === "good" ? "warning" : headSeverity;
-          headSuggestion = "Keep your head level";
-        }
-
-        if (headTilted && headDeduction < 10) {
-          headDeduction = Math.max(headDeduction, 10);
-          headSeverity = headSeverity === "good" ? "warning" : headSeverity;
-          headSuggestion = "Keep your head level";
-        }
-      }
-
-      attentionDeductions += headDeduction;
-      corrections.push({
-        bodyPart: "Head",
-        icon: "🧠",
-        status: headSeverity,
-        suggestion: headSuggestion,
-        deduction: headDeduction,
-      });
-      if (headSeverity === "fail" || headSeverity === "error")
-        errorKeypointIndices.push(HEAD);
-      else if (headSeverity === "warning") warningKeypointIndices.push(HEAD);
-
-      if (
-        visible(HIPS_CENTER, 0.3) &&
-        Math.abs(head.x - kp(HIPS_CENTER).x) >= 0.09
-      ) {
-        attentionDeductions += 5;
-      }
-    }
-
-    // --- SHOULDERS ---
-    if (visible(LEFT_SHOULDER, 0.3) && visible(RIGHT_SHOULDER, 0.3)) {
-      const sDiff = Math.abs(kp(LEFT_SHOULDER).y - kp(RIGHT_SHOULDER).y);
-      if (sDiff >= 0.06) {
-        attentionDeductions += 15;
-        corrections.push({
-          bodyPart: "Shoulders",
-          icon: "💪",
-          status: "error",
-          suggestion: "Level both shoulders",
-          deduction: 15,
-        });
-        errorKeypointIndices.push(LEFT_SHOULDER, RIGHT_SHOULDER);
-      } else if (sDiff >= 0.035) {
-        attentionDeductions += 8;
-        corrections.push({
-          bodyPart: "Shoulders",
-          icon: "💪",
-          status: "warning",
-          suggestion: "Keep shoulders balanced",
-          deduction: 8,
-        });
-        warningKeypointIndices.push(LEFT_SHOULDER, RIGHT_SHOULDER);
-      } else {
-        corrections.push({
-          bodyPart: "Shoulders",
-          icon: "💪",
-          status: "good",
-          suggestion: "Shoulders level",
-          deduction: 0,
-        });
-      }
-    }
-
-    // --- ARMS ---
-    if (attentionRequiredVisible) {
-      const lH = kp(LEFT_HAND),
-        rH = kp(RIGHT_HAND),
-        hips = kp(HIPS_CENTER);
-      const lSide =
-        lH.y > hips.y - 0.04 && Math.abs(lH.x - kp(LEFT_SHOULDER).x) < 0.12;
-      const rSide =
-        rH.y > hips.y - 0.04 && Math.abs(rH.x - kp(RIGHT_SHOULDER).x) < 0.12;
-      if (!lSide || !rSide) {
-        attentionDeductions += 10;
-        corrections.push({
-          bodyPart: "Arms",
-          icon: "🤲",
-          status: "error",
-          suggestion: "Keep arms straight at your sides",
-          deduction: 10,
-        });
-        if (!lSide) errorKeypointIndices.push(LEFT_HAND, LEFT_ELBOW);
-        if (!rSide) errorKeypointIndices.push(RIGHT_HAND, RIGHT_ELBOW);
-      } else {
-        corrections.push({
-          bodyPart: "Arms",
-          icon: "🤲",
-          status: "good",
-          suggestion: "Arms at sides",
-          deduction: 0,
-        });
-      }
-      const rRaised = rH.y < kp(RIGHT_SHOULDER).y - 0.03;
-      if (rRaised) {
-        attentionDeductions += 20;
-        hardFail = true;
-        corrections.push({
-          bodyPart: "Right Hand",
-          icon: "✋",
-          status: "fail",
-          suggestion: "Place hands closer to thighs",
-          deduction: 20,
-        });
-        errorKeypointIndices.push(RIGHT_HAND, RIGHT_ELBOW);
-      }
-      if (visible(LEFT_ELBOW, 0.3) && visible(RIGHT_ELBOW, 0.3)) {
-        const lA = jointAngle(kp(LEFT_SHOULDER), kp(LEFT_ELBOW), lH);
-        const rA = jointAngle(kp(RIGHT_SHOULDER), kp(RIGHT_ELBOW), rH);
-        if (lA < 145 || rA < 145) {
-          attentionDeductions += 10;
-          corrections.push({
-            bodyPart: "Elbows",
-            icon: "💪",
-            status: "error",
-            suggestion: "Relax and align your arms",
-            deduction: 10,
-          });
-          if (lA < 145) errorKeypointIndices.push(LEFT_ELBOW);
-          if (rA < 145) errorKeypointIndices.push(RIGHT_ELBOW);
-        } else if (lA < 160 || rA < 160) {
-          attentionDeductions += 5;
-          corrections.push({
-            bodyPart: "Elbows",
-            icon: "💪",
-            status: "warning",
-            suggestion: "Straighten arms fully",
-            deduction: 5,
-          });
-          if (lA < 160) warningKeypointIndices.push(LEFT_ELBOW);
-          if (rA < 160) warningKeypointIndices.push(RIGHT_ELBOW);
-        }
-      }
-    } else {
-      attentionDeductions += 15;
-    }
-
-    // --- BODY VERTICALITY ---
-    if (visible(HEAD, 0.3) && visible(HIPS_CENTER, 0.3)) {
-      const head = kp(HEAD),
-        hips = kp(HIPS_CENTER);
-      const leanR =
-        Math.abs(head.x - hips.x) / Math.max(0.1, Math.abs(hips.y - head.y));
-      if (leanR >= 0.35) {
-        attentionDeductions += 20;
-        hardFail = true;
-        corrections.push({
-          bodyPart: "Body",
-          icon: "🧍",
-          status: "fail",
-          suggestion: "Stand upright",
-          deduction: 20,
-        });
-        errorKeypointIndices.push(HEAD, HIPS_CENTER);
-      } else if (leanR >= 0.18) {
-        attentionDeductions += 20;
-        corrections.push({
-          bodyPart: "Body",
-          icon: "🧍",
-          status: "error",
-          suggestion: "Keep your torso vertical",
-          deduction: 20,
-        });
-        errorKeypointIndices.push(HEAD, HIPS_CENTER);
-      } else if (leanR >= 0.1) {
-        attentionDeductions += 10;
-        corrections.push({
-          bodyPart: "Body",
-          icon: "🧍",
-          status: "warning",
-          suggestion: "Avoid leaning to one side",
-          deduction: 10,
-        });
-        warningKeypointIndices.push(HEAD, HIPS_CENTER);
-      } else {
-        corrections.push({
-          bodyPart: "Body",
-          icon: "🧍",
-          status: "good",
-          suggestion: "Torso vertical",
-          deduction: 0,
-        });
-      }
-    }
-
-    // --- SYMMETRY ---
-    if (
-      visible(LEFT_SHOULDER, 0.3) &&
-      visible(RIGHT_SHOULDER, 0.3) &&
-      visible(LEFT_HIP, 0.3) &&
-      visible(RIGHT_HIP, 0.3)
-    ) {
-      const symOff = Math.abs(
-        (kp(LEFT_SHOULDER).x + kp(RIGHT_SHOULDER).x) / 2 -
-          (kp(LEFT_HIP).x + kp(RIGHT_HIP).x) / 2,
-      );
-      if (symOff >= 0.06) {
-        attentionDeductions += 10;
-      } else if (symOff >= 0.035) {
-        attentionDeductions += 5;
-      }
-    }
-
-    // --- KNEES ---
-    if (
-      visible(LEFT_HIP, 0.3) &&
-      visible(LEFT_KNEE, 0.3) &&
-      visible(LEFT_ANKLE, 0.3) &&
-      visible(RIGHT_HIP, 0.3) &&
-      visible(RIGHT_KNEE, 0.3) &&
-      visible(RIGHT_ANKLE, 0.3)
-    ) {
-      const lK = jointAngle(kp(LEFT_HIP), kp(LEFT_KNEE), kp(LEFT_ANKLE));
-      const rK = jointAngle(kp(RIGHT_HIP), kp(RIGHT_KNEE), kp(RIGHT_ANKLE));
-      if (lK < 155 || rK < 155) {
-        attentionDeductions += 10;
-        corrections.push({
-          bodyPart: "Knees",
-          icon: "🦵",
-          status: "error",
-          suggestion: "Straighten your knees",
-          deduction: 10,
-        });
-        if (lK < 155) errorKeypointIndices.push(LEFT_KNEE);
-        if (rK < 155) errorKeypointIndices.push(RIGHT_KNEE);
-      } else if (lK < 165 || rK < 165) {
-        attentionDeductions += 5;
-        corrections.push({
-          bodyPart: "Knees",
-          icon: "🦵",
-          status: "warning",
-          suggestion: "Lock knees naturally without stiffness",
-          deduction: 5,
-        });
-        if (lK < 165) warningKeypointIndices.push(LEFT_KNEE);
-        if (rK < 165) warningKeypointIndices.push(RIGHT_KNEE);
-      } else {
-        corrections.push({
-          bodyPart: "Knees",
-          icon: "🦵",
-          status: "good",
-          suggestion: "Knees straight",
-          deduction: 0,
-        });
-      }
-    }
-
-    // --- FEET ---
-    if (visible(LEFT_ANKLE, 0.3) && visible(RIGHT_ANKLE, 0.3)) {
-      const fSpacing = Math.abs(kp(LEFT_ANKLE).x - kp(RIGHT_ANKLE).x);
-      let hipWidth = 0;
-      if (visible(LEFT_HIP, 0.3) && visible(RIGHT_HIP, 0.3)) {
-        hipWidth = Math.abs(kp(LEFT_HIP).x - kp(RIGHT_HIP).x);
-      }
-
-      if (hipWidth > 0.01) {
-        // Body-relative check
-        const feetToHipRatio = fSpacing / hipWidth;
-        if (feetToHipRatio > 1.1) {
-          attentionDeductions += 15;
-          hardFail = true;
-          corrections.push({
-            bodyPart: "Feet",
-            icon: "👟",
-            status: "fail",
-            suggestion: "Feet are too far apart - bring heels together",
-            deduction: 15,
-          });
-          errorKeypointIndices.push(LEFT_ANKLE, RIGHT_ANKLE);
-        } else if (feetToHipRatio > 0.8) {
-          attentionDeductions += 12;
-          corrections.push({
-            bodyPart: "Feet",
-            icon: "👟",
-            status: "error",
-            suggestion: "Bring your heels closer together",
-            deduction: 12,
-          });
-          errorKeypointIndices.push(LEFT_ANKLE, RIGHT_ANKLE);
-        } else if (feetToHipRatio > 0.6) {
-          attentionDeductions += 5;
-          corrections.push({
-            bodyPart: "Feet",
-            icon: "👟",
-            status: "warning",
-            suggestion: "Heels should be closer for attention position",
-            deduction: 5,
-          });
-          warningKeypointIndices.push(LEFT_ANKLE, RIGHT_ANKLE);
-        } else {
-          corrections.push({
-            bodyPart: "Feet",
-            icon: "👟",
-            status: "good",
-            suggestion: "Feet position correct",
-            deduction: 0,
-          });
-        }
-      } else {
-        // Fallback to absolute thresholds
-        if (fSpacing > 0.12) {
-          attentionDeductions += 15;
-          hardFail = true;
-          corrections.push({
-            bodyPart: "Feet",
-            icon: "👟",
-            status: "fail",
-            suggestion: "Feet are too far apart - bring heels together",
-            deduction: 15,
-          });
-          errorKeypointIndices.push(LEFT_ANKLE, RIGHT_ANKLE);
-        } else if (fSpacing > 0.07) {
-          attentionDeductions += 10;
-          corrections.push({
-            bodyPart: "Feet",
-            icon: "👟",
-            status: "warning",
-            suggestion: "Bring heels closer for proper attention position",
-            deduction: 10,
-          });
-          warningKeypointIndices.push(LEFT_ANKLE, RIGHT_ANKLE);
-        } else {
-          corrections.push({
-            bodyPart: "Feet",
-            icon: "👟",
-            status: "good",
-            suggestion: "Feet position correct",
-            deduction: 0,
-          });
-        }
-      }
-    }
-
-    ruleScore = Math.max(0, 100 - attentionDeductions);
-    if (hardFail) {
-      scoreCap = Math.min(scoreCap, 25);
-    }
-    if (!attentionRequiredVisible) {
-      scoreCap = Math.min(scoreCap, 40);
-    }
-  } else if (postureType === "marching") {
-    // ===== STRICT PROPER MARCHING VALIDATION (DEDUCTION-BASED) =====
-    let marchDeductions = 0;
-    let hardFail = false;
-
-    const marchingRequiredVisible =
-      visible(LEFT_HIP, 0.3) &&
-      visible(RIGHT_HIP, 0.3) &&
-      visible(LEFT_KNEE, 0.3) &&
-      visible(RIGHT_KNEE, 0.3) &&
-      visible(LEFT_ANKLE, 0.3) &&
-      visible(RIGHT_ANKLE, 0.3);
-    if (!marchingRequiredVisible) {
-      scoreCap = Math.min(scoreCap, 40);
-    }
-
-    // Body-size references
-    const mShoulderW =
-      visible(LEFT_SHOULDER, 0.3) && visible(RIGHT_SHOULDER, 0.3)
-        ? Math.abs(kp(LEFT_SHOULDER).x - kp(RIGHT_SHOULDER).x)
-        : 0;
-    const mTorsoH =
-      visible(HEAD, 0.3) && visible(HIPS_CENTER, 0.3)
-        ? Math.max(0.05, Math.abs(kp(HIPS_CENTER).y - kp(HEAD).y))
-        : 0.25;
-    const mLegLen = marchingRequiredVisible
-      ? Math.max(
-          0.05,
-          (Math.abs(kp(LEFT_HIP).y - kp(LEFT_ANKLE).y) +
-            Math.abs(kp(RIGHT_HIP).y - kp(RIGHT_ANKLE).y)) /
-            2,
-        )
-      : 0.3;
-
-    if (marchingRequiredVisible) {
-      const lAnkle = kp(LEFT_ANKLE),
-        rAnkle = kp(RIGHT_ANKLE);
-      const lKnee = kp(LEFT_KNEE),
-        rKnee = kp(RIGHT_KNEE);
-      const lHip = kp(LEFT_HIP),
-        rHip = kp(RIGHT_HIP);
-
-      // Foot lift ratios (body-relative)
-      const leftFootLift = Math.max(0, rAnkle.y - lAnkle.y);
-      const rightFootLift = Math.max(0, lAnkle.y - rAnkle.y);
-      const leftLiftRatio = leftFootLift / mLegLen;
-      const rightLiftRatio = rightFootLift / mLegLen;
-      const maxLiftRatio = Math.max(leftLiftRatio, rightLiftRatio);
-
-      const liftThreshold = 0.04;
-      const leftLifted = leftLiftRatio > liftThreshold;
-      const rightLifted = rightLiftRatio > liftThreshold;
-      const bothLifted = leftLifted && rightLifted;
-      const oneLegLifted = (leftLifted || rightLifted) && !bothLifted;
-
-      // --- FOOT LIFT ---
-      if (bothLifted) {
-        marchDeductions += 25;
-        hardFail = true;
-        corrections.push({
-          bodyPart: "Feet",
-          icon: "🦶",
-          status: "fail",
-          suggestion: "Only lift one foot at a time",
-          deduction: 25,
-        });
-        errorKeypointIndices.push(
-          LEFT_ANKLE,
-          RIGHT_ANKLE,
-          LEFT_KNEE,
-          RIGHT_KNEE,
-        );
-      } else if (!oneLegLifted) {
-        marchDeductions += 8;
-        corrections.push({
-          bodyPart: "Feet",
-          icon: "🦶",
-          status: "warning",
-          suggestion: "Lift knees while marching",
-          deduction: 8,
-        });
-        warningKeypointIndices.push(LEFT_ANKLE, RIGHT_ANKLE);
-      } else if (maxLiftRatio < 0.08) {
-        marchDeductions += 15;
-        corrections.push({
-          bodyPart: "Feet",
-          icon: "🦶",
-          status: "error",
-          suggestion: "Lift foot higher - insufficient height",
-          deduction: 15,
-        });
-        warningKeypointIndices.push(leftLifted ? LEFT_ANKLE : RIGHT_ANKLE);
-      } else if (maxLiftRatio < 0.12) {
-        marchDeductions += 8;
-        corrections.push({
-          bodyPart: "Feet",
-          icon: "🦶",
-          status: "warning",
-          suggestion: "Try to lift knees a bit higher",
-          deduction: 8,
-        });
-      } else {
-        corrections.push({
-          bodyPart: "Feet",
-          icon: "🦶",
-          status: "good",
-          suggestion: "Good foot lift height",
-          deduction: 0,
-        });
-      }
-
-      // --- KNEE ELEVATION ---
-      if (oneLegLifted) {
-        const kneeAngle = leftLifted
-          ? jointAngle(lHip, lKnee, lAnkle)
-          : jointAngle(rHip, rKnee, rAnkle);
-        if (kneeAngle > 160) {
-          marchDeductions += 10;
-          corrections.push({
-            bodyPart: "Knees",
-            icon: "🦵",
-            status: "error",
-            suggestion: "Bend knee more during step",
-            deduction: 10,
-          });
-          warningKeypointIndices.push(leftLifted ? LEFT_KNEE : RIGHT_KNEE);
-        } else {
-          corrections.push({
-            bodyPart: "Knees",
-            icon: "🦵",
-            status: "good",
-            suggestion: "Knee elevation correct",
-            deduction: 0,
-          });
-        }
-      }
-
-      // --- BODY VERTICALITY ---
-      if (visible(HEAD, 0.3) && visible(HIPS_CENTER, 0.3)) {
-        const head = kp(HEAD),
-          hips = kp(HIPS_CENTER);
-        const leanR =
-          Math.abs(head.x - hips.x) / Math.max(0.05, Math.abs(hips.y - head.y));
-        if (leanR >= 0.3) {
-          marchDeductions += 20;
-          hardFail = true;
-          corrections.push({
-            bodyPart: "Body",
-            icon: "🧍",
-            status: "fail",
-            suggestion: "Stand upright while marching",
-            deduction: 20,
-          });
-          errorKeypointIndices.push(HEAD, HIPS_CENTER);
-        } else if (leanR >= 0.18) {
-          marchDeductions += 12;
-          corrections.push({
-            bodyPart: "Body",
-            icon: "🧍",
-            status: "error",
-            suggestion: "Keep body vertical - reduce lean",
-            deduction: 12,
-          });
-          errorKeypointIndices.push(HEAD);
-        } else if (leanR >= 0.1) {
-          marchDeductions += 5;
-          corrections.push({
-            bodyPart: "Body",
-            icon: "🧍",
-            status: "warning",
-            suggestion: "Slight body lean detected",
-            deduction: 5,
-          });
-        } else {
-          corrections.push({
-            bodyPart: "Body",
-            icon: "🧍",
-            status: "good",
-            suggestion: "Body upright",
-            deduction: 0,
-          });
-        }
-      }
-
-      // --- SHOULDERS ---
-      if (visible(LEFT_SHOULDER, 0.3) && visible(RIGHT_SHOULDER, 0.3)) {
-        const sDiff = Math.abs(kp(LEFT_SHOULDER).y - kp(RIGHT_SHOULDER).y);
-        const sDiffRatio = mTorsoH > 0.05 ? sDiff / mTorsoH : sDiff / 0.05;
-        if (sDiffRatio > 0.18) {
-          marchDeductions += 10;
-          corrections.push({
-            bodyPart: "Shoulders",
-            icon: "💪",
-            status: "error",
-            suggestion: "Keep shoulders level while marching",
-            deduction: 10,
-          });
-          errorKeypointIndices.push(LEFT_SHOULDER, RIGHT_SHOULDER);
-        } else if (sDiffRatio > 0.1) {
-          marchDeductions += 5;
-          corrections.push({
-            bodyPart: "Shoulders",
-            icon: "💪",
-            status: "warning",
-            suggestion: "Balance your shoulders",
-            deduction: 5,
-          });
-        } else {
-          corrections.push({
-            bodyPart: "Shoulders",
-            icon: "💪",
-            status: "good",
-            suggestion: "Shoulders level",
-            deduction: 0,
-          });
-        }
-      }
-
-      // --- ARM POSITION ---
-      const armsDisciplineVisible =
-        visible(LEFT_SHOULDER, 0.3) &&
-        visible(LEFT_HAND, 0.3) &&
-        visible(RIGHT_SHOULDER, 0.3) &&
-        visible(RIGHT_HAND, 0.3) &&
-        visible(HIPS_CENTER, 0.3);
-      if (armsDisciplineVisible) {
-        const aShoulderW = mShoulderW > 0.02 ? mShoulderW : 0.15;
-        const xMaxArm = aShoulderW * 0.6;
-        const lH = kp(LEFT_HAND),
-          rH = kp(RIGHT_HAND),
-          hips = kp(HIPS_CENTER);
-        const yTol = mTorsoH * 0.1;
-        const leftAtSide =
-          lH.y > hips.y - yTol &&
-          Math.abs(lH.x - kp(LEFT_SHOULDER).x) < xMaxArm;
-        const rightAtSide =
-          rH.y > hips.y - yTol &&
-          Math.abs(rH.x - kp(RIGHT_SHOULDER).x) < xMaxArm;
-        if (!leftAtSide || !rightAtSide) {
-          const leftRaised = lH.y < kp(LEFT_SHOULDER).y;
-          const rightRaised = rH.y < kp(RIGHT_SHOULDER).y;
-          if (leftRaised || rightRaised) {
-            marchDeductions += 15;
-            corrections.push({
-              bodyPart: "Arms",
-              icon: "🤲",
-              status: "error",
-              suggestion: "Keep arms at your sides",
-              deduction: 15,
-            });
-            if (!leftAtSide) errorKeypointIndices.push(LEFT_HAND, LEFT_ELBOW);
-            if (!rightAtSide)
-              errorKeypointIndices.push(RIGHT_HAND, RIGHT_ELBOW);
-          } else {
-            marchDeductions += 8;
-            corrections.push({
-              bodyPart: "Arms",
-              icon: "🤲",
-              status: "warning",
-              suggestion: "Arms swinging too much - keep at sides",
-              deduction: 8,
-            });
-          }
-        } else {
-          corrections.push({
-            bodyPart: "Arms",
-            icon: "🤲",
-            status: "good",
-            suggestion: "Arms at sides",
-            deduction: 0,
-          });
-        }
-      }
-
-      // --- HEAD ---
-      if (
-        visible(HEAD, 0.3) &&
-        visible(LEFT_SHOULDER, 0.3) &&
-        visible(RIGHT_SHOULDER, 0.3)
-      ) {
-        const head = kp(HEAD);
-        const scX = (kp(LEFT_SHOULDER).x + kp(RIGHT_SHOULDER).x) / 2;
-        const headOff = Math.abs(head.x - scX);
-        const headOffRatio =
-          mShoulderW > 0.02 ? headOff / mShoulderW : headOff / 0.1;
-        if (headOffRatio > 0.45) {
-          marchDeductions += 10;
-          corrections.push({
-            bodyPart: "Head",
-            icon: "🧠",
-            status: "error",
-            suggestion: "Face forward while marching",
-            deduction: 10,
-          });
-          errorKeypointIndices.push(HEAD);
-        } else if (headOffRatio > 0.25) {
-          marchDeductions += 5;
-          corrections.push({
-            bodyPart: "Head",
-            icon: "🧠",
-            status: "warning",
-            suggestion: "Keep head centered",
-            deduction: 5,
-          });
-        } else {
-          corrections.push({
-            bodyPart: "Head",
-            icon: "🧠",
-            status: "good",
-            suggestion: "Head forward",
-            deduction: 0,
-          });
-        }
-      }
-
-      // --- HIP SYMMETRY ---
-      const hipDiff = Math.abs(lHip.y - rHip.y);
-      const hipDiffRatio = mTorsoH > 0.05 ? hipDiff / mTorsoH : hipDiff / 0.05;
-      if (hipDiffRatio > 0.2) {
-        marchDeductions += 8;
-        corrections.push({
-          bodyPart: "Balance",
-          icon: "⚖️",
-          status: "error",
-          suggestion: "Keep hips level - maintain balance",
-          deduction: 8,
-        });
-        warningKeypointIndices.push(LEFT_HIP, RIGHT_HIP);
-      } else if (hipDiffRatio > 0.12) {
-        marchDeductions += 4;
-        corrections.push({
-          bodyPart: "Balance",
-          icon: "⚖️",
-          status: "warning",
-          suggestion: "Improve hip balance",
-          deduction: 4,
-        });
-      } else {
-        corrections.push({
-          bodyPart: "Balance",
-          icon: "⚖️",
-          status: "good",
-          suggestion: "Balance steady",
-          deduction: 0,
-        });
-      }
-    }
-
-    ruleScore = Math.max(0, 100 - marchDeductions);
-    if (hardFail) {
-      scoreCap = Math.min(scoreCap, 25);
-    }
-    if (!marchingRequiredVisible) {
-      scoreCap = Math.min(scoreCap, 40);
-    }
+    return evaluateSalutation(customKeypoints, ideal, rawMoveNetKeypoints);
   }
-
-  // Score blending: deduction-based ruleScore dominates for all posture types
-  if (
-    (postureType === "attention" ||
-      postureType === "salutation" ||
-      postureType === "marching") &&
-    ruleScore >= 0
-  ) {
-    score = score * 0.15 + ruleScore * 0.85;
-  } else if (isSideView && ruleScore > 0) {
-    score = score * 0.35 + ruleScore * 0.65;
-  } else if (ruleScore > 0) {
-    score = score * 0.7 + ruleScore * 0.3;
+  if (postureType === "marching") {
+    return evaluateMarching(customKeypoints, ideal, rawMoveNetKeypoints);
   }
-
-  score = Math.min(score, scoreCap);
-
-  const finalScore = Math.round(score);
-  return {
-    score: finalScore,
-    passed: finalScore >= 75,
-    corrections,
-    errorKeypointIndices,
-    warningKeypointIndices,
-  };
-}
-
-// Draw skeleton overlay on the canvas
-function drawSkeleton(
-  customKeypoints: { x: number; y: number; confidence: number; name: string }[],
-  score: number,
-  canvas: HTMLCanvasElement | null,
-  sourceVideoWidth?: number,
-  sourceVideoHeight?: number,
-  errorKeypointIndices: number[] = [],
-  warningKeypointIndices: number[] = [],
-) {
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  const warningSet = new Set(warningKeypointIndices);
-  const errorSet = new Set(errorKeypointIndices);
-
-  const displayWidth = Math.max(
-    1,
-    Math.round(canvas.clientWidth || canvas.width),
-  );
-  const displayHeight = Math.max(
-    1,
-    Math.round(canvas.clientHeight || canvas.height),
-  );
-  const scaleX = canvas.width / displayWidth;
-  const scaleY = canvas.height / displayHeight;
-  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-
-  const safeVideoWidth =
-    typeof sourceVideoWidth === "number" && sourceVideoWidth > 0
-      ? sourceVideoWidth
-      : displayWidth;
-  const safeVideoHeight =
-    typeof sourceVideoHeight === "number" && sourceVideoHeight > 0
-      ? sourceVideoHeight
-      : displayHeight;
-
-  const coverScale = Math.max(
-    displayWidth / Math.max(1, safeVideoWidth),
-    displayHeight / Math.max(1, safeVideoHeight),
-  );
-  const renderedVideoWidth = safeVideoWidth * coverScale;
-  const renderedVideoHeight = safeVideoHeight * coverScale;
-  const offsetX = (displayWidth - renderedVideoWidth) / 2;
-  const offsetY = (displayHeight - renderedVideoHeight) / 2;
-
-  const minDimension = Math.min(displayWidth, displayHeight);
-  const dynamicLineWidth = Math.max(2.2, Math.min(4.5, minDimension / 170));
-  const dynamicPointRadius = Math.max(3, Math.min(5, minDimension / 130));
-  const renderThreshold = 0.12;
-
-  const lineColor =
-    score >= 75 ? "#10b981" : score >= 50 ? "#f59e0b" : "#ef4444";
-  const pointColor =
-    score >= 75 ? "#34d399" : score >= 50 ? "#fbbf24" : "#f87171";
-
-  const connections = [
-    [0, 1],
-    [1, 2],
-    [1, 5],
-    [2, 3],
-    [3, 4],
-    [5, 6],
-    [6, 8],
-    [1, 7],
-    [7, 9],
-    [7, 10],
-    [9, 11],
-    [11, 13],
-    [13, 15],
-    [10, 12],
-    [12, 14],
-    [14, 16],
-  ];
-
-  ctx.save();
-  ctx.strokeStyle = lineColor;
-  ctx.lineWidth = dynamicLineWidth;
-  ctx.globalAlpha = 1;
-  ctx.shadowColor = lineColor;
-  ctx.shadowBlur = 6;
-  connections.forEach(([a, b]) => {
-    const start = customKeypoints[a];
-    const end = customKeypoints[b];
-    if (!start || !end) return;
-    if (start.confidence < renderThreshold || end.confidence < renderThreshold)
-      return;
-    ctx.beginPath();
-    ctx.moveTo(
-      offsetX + start.x * renderedVideoWidth,
-      offsetY + start.y * renderedVideoHeight,
-    );
-    ctx.lineTo(
-      offsetX + end.x * renderedVideoWidth,
-      offsetY + end.y * renderedVideoHeight,
-    );
-    ctx.stroke();
-  });
-
-  ctx.shadowBlur = 0;
-  customKeypoints.forEach((kp, idx) => {
-    if (!kp || kp.confidence < renderThreshold) return;
-    const x = offsetX + kp.x * renderedVideoWidth;
-    const y = offsetY + kp.y * renderedVideoHeight;
-
-    let kpFill = pointColor;
-    let kpRadius = dynamicPointRadius;
-    if (errorSet.has(idx)) {
-      kpFill = "#f87171";
-      kpRadius = dynamicPointRadius * 1.35;
-    } else if (warningSet.has(idx)) {
-      kpFill = "#fbbf24";
-      kpRadius = dynamicPointRadius * 1.15;
-    }
-
-    ctx.fillStyle = kpFill;
-    ctx.beginPath();
-    ctx.arc(x, y, kpRadius, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = Math.max(1.2, dynamicLineWidth * 0.45);
-    ctx.stroke();
-
-    if (errorSet.has(idx)) {
-      ctx.strokeStyle = "rgba(248,113,113,0.5)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(x, y, kpRadius + 4, 0, 2 * Math.PI);
-      ctx.stroke();
-    }
-  });
-  ctx.restore();
+  return evaluateAttention(customKeypoints, ideal, rawMoveNetKeypoints);
 }
