@@ -328,7 +328,7 @@ class LocalPoseDetectionService {
   private readonly MARCHING_MAX_STEP_INTERVAL_MS = 1100;
 
   /**
-   * Available models (from smallest/fastest to largest/most accurate)
+   * Available local ONNX pose model
    */
   private availableModels: ModelConfig[] = [
     {
@@ -337,18 +337,12 @@ class LocalPoseDetectionService {
       inputSize: 640,
       confidence_threshold: 0.45,
     },
-    {
-      name: "yolov8s-pose",
-      path: "/models/yolov8s-pose.onnx",
-      inputSize: 640,
-      confidence_threshold: 0.5,
-    },
   ];
 
   /**
-   * Load ONNX model (with fallback support)
+   * Load local ONNX model
    */
-  async loadModel(preferredModel: "nano" | "small" = "small"): Promise<void> {
+  async loadModel(_preferredModel: "nano" = "nano"): Promise<void> {
     if (this.session) {
       console.log("✅ Model already loaded:", this.modelConfig?.name);
       return;
@@ -363,48 +357,27 @@ class LocalPoseDetectionService {
     this.loadError = null;
 
     try {
-      // Select model based on preference
-      const modelIndex = preferredModel === "nano" ? 0 : 1;
-      let config = this.availableModels[modelIndex];
+      const config = this.availableModels[0];
 
       console.log(`🔄 Loading local pose model: ${config.name}...`);
 
-      // Try to load the preferred model
-      try {
-        const session = await ort.InferenceSession.create(config.path, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all",
-        });
+      const session = await ort.InferenceSession.create(config.path, {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "all",
+      });
 
-        this.session = session;
-        this.modelConfig = config;
+      this.session = session;
+      this.modelConfig = config;
 
-        console.log(`✅ Model loaded successfully: ${config.name}`);
-        console.log(`📊 Model info:`, {
-          inputNames: session.inputNames,
-          outputNames: session.outputNames,
-          inputSize: config.inputSize,
-        });
-      } catch (error) {
-        console.warn(`⚠️ Failed to load ${config.name}, trying fallback...`);
-
-        // Try the other model as fallback
-        const fallbackIndex = modelIndex === 0 ? 1 : 0;
-        config = this.availableModels[fallbackIndex];
-
-        const session = await ort.InferenceSession.create(config.path, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all",
-        });
-
-        this.session = session;
-        this.modelConfig = config;
-
-        console.log(`✅ Fallback model loaded: ${config.name}`);
-      }
+      console.log(`✅ Model loaded successfully: ${config.name}`);
+      console.log(`📊 Model info:`, {
+        inputNames: session.inputNames,
+        outputNames: session.outputNames,
+        inputSize: config.inputSize,
+      });
     } catch (error) {
       this.loadError = error as Error;
-      console.error("❌ Failed to load any pose model:", error);
+      console.error("❌ Failed to load pose model:", error);
       throw new Error(`Failed to load pose detection model: ${error}`);
     } finally {
       this.isLoading = false;

@@ -47,7 +47,7 @@ class HybridPostureService {
   /**
    * Initialize local models (call this on app start)
    */
-  async initialize(preferredModel: "nano" | "small" = "nano"): Promise<void> {
+  async initialize(preferredModel: "nano" = "nano"): Promise<void> {
     if (this.modelLoadAttempted) {
       return;
     }
@@ -247,7 +247,7 @@ class HybridPostureService {
    */
   async checkLocalModelsAvailable(): Promise<boolean> {
     try {
-      const response = await fetch("/models/yolov8s-pose.onnx", {
+      const response = await fetch("/models/yolov8n-pose.onnx", {
         method: "HEAD",
       });
       return response.ok;
