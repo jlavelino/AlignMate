@@ -194,7 +194,7 @@ export function useScanHistory() {
       const earliestDate = new Date(earliestScan.created_at);
       const currentDate = new Date();
       const weeks: { start: Date; end: Date }[] = [];
-      let weekStart = getWeekStartMonday(earliestDate);
+      const weekStart = getWeekStartMonday(earliestDate);
 
       while (weekStart <= currentDate) {
         const weekEnd = new Date(weekStart);
