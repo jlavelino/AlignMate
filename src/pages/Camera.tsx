@@ -147,8 +147,6 @@ interface PostureScoreResult {
   warningKeypointIndices: number[];
 }
 
-// Live Railway API Configuration
-const RAILWAY_API_URL = "https://model-cloud-production.up.railway.app";
 const ESTIMATED_FOOT_EXTENSION = 0.18;
 
 const getWeekStartMonday = (date: Date): Date => {
@@ -739,65 +737,30 @@ export default function Camera() {
     },
   };
 
-  // Function to check API status - test the actual analyze endpoint
+  // Function to check local ONNX posture model availability
   const checkApiStatus = async () => {
     try {
-      console.log("🔍 Checking system status...");
+      console.log("🔍 Checking local posture model status...");
 
-      // Check if local models are available
       const status = hybridPostureService.getStatus();
-
       if (status.localReady) {
         setApiStatus("local");
         console.log("✅ Local models available - offline mode ready");
         return;
       }
 
-      // First try a simple GET request to check if the server is responsive
-      const healthResponse = await fetch(`${RAILWAY_API_URL}/`, {
-        method: "GET",
-        signal: AbortSignal.timeout(5000),
-      });
-
-      if (healthResponse.ok) {
-        console.log("✅ Railway server is responsive");
-
-        // Now test the actual analyze endpoint
-        const response = await fetch(`${RAILWAY_API_URL}/analyze_base64`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            image:
-              "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k=",
-            posture_type: "salutation",
-          }),
-          signal: AbortSignal.timeout(8000),
-        });
-
-        if (response.ok || response.status === 422 || response.status === 400) {
-          setApiStatus("online");
-          console.log("✅ Railway API analyze endpoint is working");
-        } else {
-          setApiStatus("offline");
-          console.log(
-            `⚠️ Railway API analyze endpoint responded with status: ${response.status}`,
-          );
-        }
+      const modelsAvailable =
+        await hybridPostureService.checkLocalModelsAvailable();
+      if (modelsAvailable) {
+        setApiStatus("local");
+        console.log("✅ Local ONNX model file is accessible");
       } else {
         setApiStatus("offline");
-        console.log(
-          `❌ Railway server not responsive: ${healthResponse.status}`,
-        );
+        console.log("⚠️ Local ONNX model file is unavailable");
       }
     } catch (error) {
       setApiStatus("offline");
-      if (error instanceof Error) {
-        console.log("❌ Railway API connection failed:", error.message);
-      } else {
-        console.log("❌ Railway API connection failed:", error);
-      }
+      console.log("❌ Local model status check failed:", error);
     }
   };
 
