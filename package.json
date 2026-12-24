@@ -17,7 +17,8 @@
     "open:ios": "npx cap open ios"
   },
   "dependencies": {
-    "@capacitor/android": "^8.3.4",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "@capacitor/filesystem": "^7.1.4",
     "@supabase/supabase-js": "^2.57.4",
     "@tailwindcss/vite": "^4.1.13",
