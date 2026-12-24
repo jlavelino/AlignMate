@@ -169,7 +169,7 @@ git push
 - [x] Commit 7 — Bundle ONNX Runtime WASM locally
 - [x] Commit 8 — Remove unused/conflicting Railway API references
 - [x] Commit 9 — Wire `useScanHistory` hook into `Camera.tsx`
-- [ ] Commit 10 — Wire shared keypoint & skeleton modules
+- [x] Commit 10 — Wire shared keypoint & skeleton modules
 - [ ] Commit 11 — Wire extracted drill scorers
 - [ ] Commit 12 — Remove remaining unused components & services
 - [ ] Commit 13 — Fix remaining ESLint & TypeScript `any` errors
