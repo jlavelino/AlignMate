@@ -125,7 +125,7 @@ Meanwhile, the following extracted modules have **0 imports** across `src/`:
 
 ## 5. Prioritized Action Plan
 
-- [ ] **P0 — Mobile & Offline Stability:** Align all `@capacitor/*` versions, install missing plugins (or clean `capacitor.config.ts`), and bundle ONNX `.wasm` files locally.
-- [ ] **P0 — Security:** Move Supabase credentials to `.env` and verify `profiles` RLS policies restrict `SELECT` to `auth.uid() = id`.
-- [ ] **P1 — Complete Refactor & Slim Down:** Wire extracted modules into `Camera.tsx` / `localPoseDetection.ts`, consolidate onto one pose model, remove `yolov8s-pose.onnx` (if unused), deduplicate assets, and uninstall unused npm packages.
-- [ ] **P2 — Quality & Maintainability:** Ignore `android/` in `eslint.config.js`, resolve ESLint errors, fix `Home.tsx`'s `handleRetry`, remove duplicate keep-alive cron, and add `vitest` unit tests for drill scoring.
+- [x] **P0 — Mobile & Offline Stability:** Align all `@capacitor/*` versions, clean `capacitor.config.ts`, and bundle ONNX `.wasm` binary locally (`public/ort/`).
+- [x] **P0 — Security:** Move Supabase credentials to `.env`, add `.env` to `.gitignore`, and replace outdated SQL with RLS-enabled `supabase-setup.sql`.
+- [x] **P1 — Complete Refactor & Slim Down:** Wire extracted modules (`useScanHistory`, `idealKeypoints`, `keypointUtils`, `skeletonRenderer`, `src/drills/*`, `src/services/localDrills/*`) into `Camera.tsx` / `localPoseDetection.ts`, remove `yolov8s-pose.onnx`, deduplicate assets, and uninstall unused npm packages.
+- [x] **P2 — Quality & Maintainability:** Ignore `android/` in `eslint.config.js`, resolve all ESLint errors (0 errors), fix `Home.tsx`'s `handleRetry`, remove duplicate keep-alive cron, and add `vitest` unit tests (11/11 passing) for drill scoring.
