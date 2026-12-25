@@ -25,6 +25,7 @@ export function evaluateMarching(
   ideal: IdealPoint[],
   _rawMoveNetKeypoints?: RawMoveNetKeypoint[],
 ): PostureScoreResult {
+  void _rawMoveNetKeypoints;
   const corrections: BodyPartCorrection[] = [];
   const errorKpIdx: number[] = [];
   const warningKpIdx: number[] = [];

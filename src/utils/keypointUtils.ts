@@ -17,6 +17,19 @@
 import type { CustomKeypoint } from "../drills/types";
 import type * as poseDetection from "@tensorflow-models/pose-detection";
 
+interface MoveNetPointLike {
+  x: number;
+  y: number;
+  score?: number;
+}
+
+interface StandardKeypointLike {
+  x: number;
+  y: number;
+  confidence?: number;
+  name?: string;
+}
+
 /** Estimated extension factor from ankle to foot tip. */
 const ESTIMATED_FOOT_EXTENSION = 0.18;
 
@@ -73,10 +86,10 @@ export function mapMoveNetToCustom(
     return Math.max(0, Math.min(1, val / max));
   };
 
-  const resolvedLeftShoulder = leftShoulder ?? rightShoulder;
-  const resolvedRightShoulder = rightShoulder ?? leftShoulder;
-  const resolvedLeftHip = leftHip ?? rightHip;
-  const resolvedRightHip = rightHip ?? leftHip;
+  const resolvedLeftShoulder = (leftShoulder ?? rightShoulder)!;
+  const resolvedRightShoulder = (rightShoulder ?? leftShoulder)!;
+  const resolvedLeftHip = (leftHip ?? rightHip)!;
+  const resolvedRightHip = (rightHip ?? leftHip)!;
 
   const shoulderCenter = {
     x: ((resolvedLeftShoulder?.x ?? 0) + (resolvedRightShoulder?.x ?? 0)) / 2,
@@ -98,7 +111,11 @@ export function mapMoveNetToCustom(
   );
 
   // Midpoint helper
-  const midPoint = (p1: any, p2: any, name: string): CustomKeypoint => ({
+  const midPoint = (
+    p1: MoveNetPointLike,
+    p2: MoveNetPointLike,
+    name: string,
+  ): CustomKeypoint => ({
     x: norm((p1.x + p2.x) / 2, width),
     y: norm((p1.y + p2.y) / 2, height),
     confidence: ((p1.score ?? 0) + (p2.score ?? 0)) / 2,
@@ -106,7 +123,7 @@ export function mapMoveNetToCustom(
   });
 
   // Point creation helper
-  const createPoint = (p: any, name: string): CustomKeypoint => ({
+  const createPoint = (p: MoveNetPointLike, name: string): CustomKeypoint => ({
     x: norm(p.x, width),
     y: norm(p.y, height),
     confidence: p.score ?? 0,
@@ -114,8 +131,8 @@ export function mapMoveNetToCustom(
   });
 
   const createFallbackPoint = (
-    primary: any,
-    fallback: any,
+    primary: MoveNetPointLike | undefined,
+    fallback: MoveNetPointLike,
     name: string,
   ): CustomKeypoint =>
     createPoint(
@@ -149,8 +166,8 @@ export function mapMoveNetToCustom(
   // MoveNet does not provide toe/foot keypoints.
   // Estimate feet by extending the knee->ankle direction slightly downward.
   const estimateFootPoint = (
-    ankle: any,
-    knee: any,
+    ankle: MoveNetPointLike | undefined,
+    knee: MoveNetPointLike | undefined,
     name: string,
   ): CustomKeypoint | null => {
     if (!ankle) return null;
@@ -163,7 +180,7 @@ export function mapMoveNetToCustom(
     return {
       x: norm(Math.max(0, Math.min(width, footX)), width),
       y: norm(Math.max(0, Math.min(height, footY)), height),
-      confidence: ankle.score,
+      confidence: ankle.score ?? 0,
       name,
     };
   };
@@ -214,7 +231,7 @@ export function mapMoveNetToCustom(
  * because the input is already in [0, 1].
  */
 export function mapStandardToCustom(
-  keypoints: any[],
+  keypoints: StandardKeypointLike[],
 ): CustomKeypoint[] {
   if (!keypoints || keypoints.length === 0) return [];
 
@@ -246,14 +263,21 @@ export function mapStandardToCustom(
 
   if (!leftShoulder || !rightShoulder || !leftHip || !rightHip) return [];
 
-  const midpoint = (p1: any, p2: any, name: string): CustomKeypoint => ({
+  const midpoint = (
+    p1: StandardKeypointLike,
+    p2: StandardKeypointLike,
+    name: string,
+  ): CustomKeypoint => ({
     x: (p1.x + p2.x) / 2,
     y: (p1.y + p2.y) / 2,
     confidence: ((p1.confidence ?? 0) + (p2.confidence ?? 0)) / 2,
     name,
   });
 
-  const point = (p: any, name: string): CustomKeypoint => ({
+  const point = (
+    p: StandardKeypointLike | undefined,
+    name: string,
+  ): CustomKeypoint => ({
     x: p?.x ?? 0,
     y: p?.y ?? 0,
     confidence: p?.confidence ?? 0,
@@ -261,8 +285,8 @@ export function mapStandardToCustom(
   });
 
   const safeFoot = (
-    ankle: any,
-    knee: any,
+    ankle: StandardKeypointLike | undefined,
+    knee: StandardKeypointLike | undefined,
     name: string,
   ): CustomKeypoint | null => {
     if (!ankle) return null;

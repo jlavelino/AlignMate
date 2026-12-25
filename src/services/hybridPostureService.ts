@@ -4,7 +4,11 @@
  * Works in web browsers and mobile apps
  */
 
-import { localPoseDetection, type PostureAnalysis } from "./localPoseDetection";
+import {
+  localPoseDetection,
+  type PoseKeypoint,
+  type PostureAnalysis,
+} from "./localPoseDetection";
 
 export type PostureType = "salutation" | "marching" | "attention";
 
@@ -19,7 +23,7 @@ export interface HybridAnalysisResult {
   timestamp: string;
   source: "local" | "api" | "fallback";
   model_used?: string;
-  keypoints?: any[]; // Detected pose keypoints from local model
+  keypoints?: PoseKeypoint[]; // Detected pose keypoints from local model
 }
 
 class HybridPostureService {

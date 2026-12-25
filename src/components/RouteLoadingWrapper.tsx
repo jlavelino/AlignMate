@@ -71,10 +71,9 @@ const RouteLoadingWrapper: React.FC<RouteLoadingWrapperProps> = ({ children }) =
   useEffect(() => {
     if (!isTransitioning) return
 
-    let progressTimer: NodeJS.Timeout
     let progress = 0
 
-    const updateProgress = () => {
+    const progressTimer: ReturnType<typeof setInterval> = setInterval(() => {
       progress += Math.random() * 30 + 10 // Random progress increments
       if (progress >= 100) {
         progress = 100
@@ -92,9 +91,7 @@ const RouteLoadingWrapper: React.FC<RouteLoadingWrapperProps> = ({ children }) =
       } else {
         setLoadingMessage(getRouteLoadingMessage(location.pathname).message, 'System ready')
       }
-    }
-
-    progressTimer = setInterval(updateProgress, 200)
+    }, 200)
 
     return () => {
       clearInterval(progressTimer)
