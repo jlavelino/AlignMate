@@ -1524,7 +1524,7 @@ export default function Camera() {
                 🎯 TACTICAL POSTURE SCANNER
               </h1>
               <p className="text-emerald-100 text-center text-xs font-medium">
-                Portrait Mode • 9:16 Body Scanning • Railway API
+                Local On-Device AI • Real-Time Posture Coaching
               </p>
             </div>
           </div>
@@ -1702,43 +1702,76 @@ export default function Camera() {
 
                   {/* Body Scanning Guide Overlay */}
                   <div className="absolute inset-0 pointer-events-none">
-                    {/* Camera Switch Button - Top Right Corner */}
+                    {/* Subtle top & bottom gradient scrims for crisp HUD contrast */}
+                    <div className="absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-slate-950/80 via-slate-950/35 to-transparent z-10" />
+                    <div className="absolute bottom-0 inset-x-0 h-28 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-transparent z-10" />
+
+                    {/* Camera Switch Button - Top Right below action row */}
                     {canAttemptCameraSwitch && (
                       <button
                         onClick={switchCamera}
                         disabled={cameraLoading || isScanning}
-                        className={`absolute top-20 right-4 z-10 pointer-events-auto flex items-center justify-center w-12 h-12 rounded-full shadow-lg transition-all duration-200 ${
+                        className={`absolute top-16 right-3 z-20 pointer-events-auto flex items-center justify-center w-10 h-10 rounded-full backdrop-blur-md shadow-lg transition-all duration-200 border ${
                           cameraLoading || isScanning
-                            ? "bg-slate-600/80 text-slate-400 cursor-not-allowed"
-                            : "bg-emerald-600/90 hover:bg-emerald-500 text-white hover:scale-110 active:scale-95 animate-pulse"
-                        } border-2 border-emerald-400/50`}
+                            ? "bg-slate-900/60 border-white/10 text-slate-500 cursor-not-allowed"
+                            : "bg-slate-900/75 hover:bg-emerald-600/90 border-white/15 hover:border-emerald-400/60 text-white active:scale-95"
+                        }`}
                         title={`Switch to ${currentCamera === "front" ? "back" : "front"} camera`}
                         aria-label={`Switch to ${currentCamera === "front" ? "back" : "front"} camera`}
                       >
-                        <span className="text-lg">
-                          {currentCamera === "front" ? "📷" : "🤳"}
-                        </span>
+                        <svg
+                          className="w-5 h-5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1.8}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path d="M17 2.1l4 4-4 4" />
+                          <path d="M3 12.2v-2a4 4 0 0 1 4-4h12.8" />
+                          <path d="M7 21.9l-4-4 4-4" />
+                          <path d="M21 11.8v2a4 4 0 0 1-4 4H4.2" />
+                        </svg>
                       </button>
                     )}
 
-                    {/* Top action row: Exit | Current Drill | Save Result */}
-                    <div className="absolute top-4 inset-x-4 z-20 grid grid-cols-[auto_1fr_auto] items-center gap-2 pointer-events-none">
+                    {/* Top action row: Exit | Current Drill Pill | Save Result */}
+                    <div className="absolute top-3 inset-x-3 z-20 grid grid-cols-[auto_1fr_auto] items-center gap-2 pointer-events-none">
                       <button
                         onClick={handleExitToDrillSelection}
-                        aria-label="Back"
+                        aria-label="Back to drill selection"
                         title="Back"
-                        className="bg-slate-800/95 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-md border border-slate-500/70 pointer-events-auto"
+                        className="w-10 h-10 rounded-full bg-slate-900/75 hover:bg-slate-800/90 backdrop-blur-md text-white flex items-center justify-center border border-white/15 pointer-events-auto transition-all duration-200 active:scale-95 shadow-lg"
                       >
-                        ←
+                        <svg
+                          className="w-5 h-5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path d="M15 18l-6-6 6-6" />
+                        </svg>
                       </button>
 
-                      <div className="justify-self-center bg-slate-900/90 backdrop-blur rounded-lg px-3 py-2 border border-emerald-500/30 max-w-full">
-                        <div className="text-emerald-400 text-sm font-bold text-center whitespace-nowrap overflow-hidden text-ellipsis">
-                          {currentPosture === "salutation" &&
-                            "🫡 SALUTATION POSE"}
-                          {currentPosture === "marching" && "🚶 MARCHING POSE"}
-                          {currentPosture === "attention" &&
-                            "🧍 ATTENTION POSE"}
+                      <div className="justify-self-center bg-slate-900/75 backdrop-blur-md rounded-full px-3.5 py-2 border border-white/15 max-w-full shadow-lg flex items-center gap-2">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            isRealTimeActive
+                              ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+                              : "bg-slate-400"
+                          }`}
+                        />
+                        <div className="text-emerald-300 text-xs font-bold tracking-wide text-center whitespace-nowrap overflow-hidden text-ellipsis">
+                          {isRealTimeActive ? "LIVE • " : ""}
+                          {currentPosture === "salutation" && "SALUTATION"}
+                          {currentPosture === "marching" && "MARCHING"}
+                          {currentPosture === "attention" && "ATTENTION"}
                         </div>
                       </div>
 
@@ -1751,18 +1784,18 @@ export default function Camera() {
                           cameraLoading ||
                           !!cameraError
                         }
-                        className={`text-xs font-bold px-3 py-2 rounded-md border pointer-events-auto transition-all duration-200 ${
+                        className={`text-xs font-bold px-3.5 h-10 rounded-full border backdrop-blur-md pointer-events-auto transition-all duration-200 shadow-lg flex items-center gap-1.5 ${
                           !isRealTimeActive ||
                           liveScore === null ||
                           cameraLoading ||
                           !!cameraError
-                            ? "bg-slate-700/80 border-slate-500 text-slate-300 cursor-not-allowed"
+                            ? "bg-slate-900/65 border-white/10 text-slate-400 cursor-not-allowed"
                             : isSavingLiveResult
-                              ? "bg-emerald-700/90 border-emerald-400 text-white"
-                              : "bg-emerald-600/90 hover:bg-emerald-500 border-emerald-400 text-white"
+                              ? "bg-emerald-600/90 border-emerald-400/70 text-white"
+                              : "bg-emerald-500/90 hover:bg-emerald-400 border-emerald-300/60 text-slate-950 active:scale-95"
                         }`}
                       >
-                        {isSavingLiveResult ? "Saving..." : "💾 Save"}
+                        <span>{isSavingLiveResult ? "Saving..." : "Save"}</span>
                       </button>
                     </div>
 
