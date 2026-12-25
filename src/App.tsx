@@ -64,7 +64,7 @@ function AppContent() {
       {showNavigation && <BottomNavigation />}
       
       {/* Add bottom padding when navigation is shown */}
-      {showNavigation && <div className="h-20"></div>}
+      {showNavigation && <div className="h-16"></div>}
       
       {/* Toast notifications */}
       <Toaster

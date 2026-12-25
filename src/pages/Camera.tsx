@@ -1460,7 +1460,13 @@ export default function Camera() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white flex flex-col pb-28">
+    <div
+      className={
+        hasSelectedDrill
+          ? "h-[calc(100dvh-4rem)] overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white flex flex-col"
+          : "min-h-[calc(100dvh-4rem)] bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white flex flex-col pb-6"
+      }
+    >
       {!hasSelectedDrill && (
         <>
           {/* Header */}
@@ -1518,7 +1524,7 @@ export default function Camera() {
                 🎯 TACTICAL POSTURE SCANNER
               </h1>
               <p className="text-emerald-100 text-center text-xs font-medium">
-                Portrait Mode • 9:16 Body Scanning • Railway API
+                Local On-Device AI • Real-Time Posture Coaching
               </p>
             </div>
           </div>
@@ -1612,14 +1618,16 @@ export default function Camera() {
         </div>
       ) : (
         <>
-          {/* Camera Section */}
+          {/* Camera Section — locked to viewport height above BottomNavigation */}
           <div
             ref={cameraSectionRef}
-            className="flex-1 flex flex-col px-4 py-4"
+            className="flex-1 min-h-0 flex items-center justify-center p-2 sm:p-4"
           >
-            <div className="relative flex-1 max-w-sm mx-auto w-full bg-gradient-to-br from-slate-800/90 to-slate-900/90 backdrop-blur-xl rounded-2xl overflow-hidden shadow-2xl border border-slate-700/50">
-              {cameraError ? (
-                <div className="aspect-[9/16] flex items-center justify-center p-8">
+            <div className="w-full h-full max-w-5xl flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-6 min-h-0">
+              {/* Camera Viewport Card */}
+              <div className="relative h-full w-full max-w-md lg:w-auto lg:aspect-[9/16] lg:max-w-[440px] bg-gradient-to-br from-slate-800/90 to-slate-900/90 backdrop-blur-xl rounded-2xl overflow-hidden shadow-2xl border border-slate-700/50 flex-shrink-0">
+                {cameraError ? (
+                  <div className="w-full h-full flex items-center justify-center p-8">
                   <div className="text-center max-w-sm">
                     <div className="w-20 h-20 mx-auto mb-6 bg-red-500/20 rounded-xl flex items-center justify-center border border-red-500/50">
                       <svg
@@ -1652,7 +1660,7 @@ export default function Camera() {
                 </div>
               ) : (
                 <div
-                  className="relative aspect-[9/16] max-w-md mx-auto"
+                  className="relative w-full h-full"
                   onTouchStart={handleCameraTouchStart}
                   onTouchMove={handleCameraTouchMove}
                   onTouchEnd={handleCameraTouchEnd}
@@ -1694,43 +1702,76 @@ export default function Camera() {
 
                   {/* Body Scanning Guide Overlay */}
                   <div className="absolute inset-0 pointer-events-none">
-                    {/* Camera Switch Button - Top Right Corner */}
+                    {/* Subtle top & bottom gradient scrims for crisp HUD contrast */}
+                    <div className="absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-slate-950/80 via-slate-950/35 to-transparent z-10" />
+                    <div className="absolute bottom-0 inset-x-0 h-28 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-transparent z-10" />
+
+                    {/* Camera Switch Button - Top Right below action row */}
                     {canAttemptCameraSwitch && (
                       <button
                         onClick={switchCamera}
                         disabled={cameraLoading || isScanning}
-                        className={`absolute top-20 right-4 z-10 pointer-events-auto flex items-center justify-center w-12 h-12 rounded-full shadow-lg transition-all duration-200 ${
+                        className={`absolute top-16 right-3 z-20 pointer-events-auto flex items-center justify-center w-10 h-10 rounded-full backdrop-blur-md shadow-lg transition-all duration-200 border ${
                           cameraLoading || isScanning
-                            ? "bg-slate-600/80 text-slate-400 cursor-not-allowed"
-                            : "bg-emerald-600/90 hover:bg-emerald-500 text-white hover:scale-110 active:scale-95 animate-pulse"
-                        } border-2 border-emerald-400/50`}
+                            ? "bg-slate-900/60 border-white/10 text-slate-500 cursor-not-allowed"
+                            : "bg-slate-900/75 hover:bg-emerald-600/90 border-white/15 hover:border-emerald-400/60 text-white active:scale-95"
+                        }`}
                         title={`Switch to ${currentCamera === "front" ? "back" : "front"} camera`}
                         aria-label={`Switch to ${currentCamera === "front" ? "back" : "front"} camera`}
                       >
-                        <span className="text-lg">
-                          {currentCamera === "front" ? "📷" : "🤳"}
-                        </span>
+                        <svg
+                          className="w-5 h-5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1.8}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path d="M17 2.1l4 4-4 4" />
+                          <path d="M3 12.2v-2a4 4 0 0 1 4-4h12.8" />
+                          <path d="M7 21.9l-4-4 4-4" />
+                          <path d="M21 11.8v2a4 4 0 0 1-4 4H4.2" />
+                        </svg>
                       </button>
                     )}
 
-                    {/* Top action row: Exit | Current Drill | Save Result */}
-                    <div className="absolute top-4 inset-x-4 z-20 grid grid-cols-[auto_1fr_auto] items-center gap-2 pointer-events-none">
+                    {/* Top action row: Exit | Current Drill Pill | Save Result */}
+                    <div className="absolute top-3 inset-x-3 z-20 grid grid-cols-[auto_1fr_auto] items-center gap-2 pointer-events-none">
                       <button
                         onClick={handleExitToDrillSelection}
-                        aria-label="Back"
+                        aria-label="Back to drill selection"
                         title="Back"
-                        className="bg-slate-800/95 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-md border border-slate-500/70 pointer-events-auto"
+                        className="w-10 h-10 rounded-full bg-slate-900/75 hover:bg-slate-800/90 backdrop-blur-md text-white flex items-center justify-center border border-white/15 pointer-events-auto transition-all duration-200 active:scale-95 shadow-lg"
                       >
-                        ←
+                        <svg
+                          className="w-5 h-5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path d="M15 18l-6-6 6-6" />
+                        </svg>
                       </button>
 
-                      <div className="justify-self-center bg-slate-900/90 backdrop-blur rounded-lg px-3 py-2 border border-emerald-500/30 max-w-full">
-                        <div className="text-emerald-400 text-sm font-bold text-center whitespace-nowrap overflow-hidden text-ellipsis">
-                          {currentPosture === "salutation" &&
-                            "🫡 SALUTATION POSE"}
-                          {currentPosture === "marching" && "🚶 MARCHING POSE"}
-                          {currentPosture === "attention" &&
-                            "🧍 ATTENTION POSE"}
+                      <div className="justify-self-center bg-slate-900/75 backdrop-blur-md rounded-full px-3.5 py-2 border border-white/15 max-w-full shadow-lg flex items-center gap-2">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            isRealTimeActive
+                              ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+                              : "bg-slate-400"
+                          }`}
+                        />
+                        <div className="text-emerald-300 text-xs font-bold tracking-wide text-center whitespace-nowrap overflow-hidden text-ellipsis">
+                          {isRealTimeActive ? "LIVE • " : ""}
+                          {currentPosture === "salutation" && "SALUTATION"}
+                          {currentPosture === "marching" && "MARCHING"}
+                          {currentPosture === "attention" && "ATTENTION"}
                         </div>
                       </div>
 
@@ -1743,25 +1784,25 @@ export default function Camera() {
                           cameraLoading ||
                           !!cameraError
                         }
-                        className={`text-xs font-bold px-3 py-2 rounded-md border pointer-events-auto transition-all duration-200 ${
+                        className={`text-xs font-bold px-3.5 h-10 rounded-full border backdrop-blur-md pointer-events-auto transition-all duration-200 shadow-lg flex items-center gap-1.5 ${
                           !isRealTimeActive ||
                           liveScore === null ||
                           cameraLoading ||
                           !!cameraError
-                            ? "bg-slate-700/80 border-slate-500 text-slate-300 cursor-not-allowed"
+                            ? "bg-slate-900/65 border-white/10 text-slate-400 cursor-not-allowed"
                             : isSavingLiveResult
-                              ? "bg-emerald-700/90 border-emerald-400 text-white"
-                              : "bg-emerald-600/90 hover:bg-emerald-500 border-emerald-400 text-white"
+                              ? "bg-emerald-600/90 border-emerald-400/70 text-white"
+                              : "bg-emerald-500/90 hover:bg-emerald-400 border-emerald-300/60 text-slate-950 active:scale-95"
                         }`}
                       >
-                        {isSavingLiveResult ? "Saving..." : "💾 Save"}
+                        <span>{isSavingLiveResult ? "Saving..." : "Save"}</span>
                       </button>
                     </div>
 
-                    {/* Bottom control dock: left feedback, center shutter, right pose % */}
-                    <div className="absolute bottom-4 inset-x-4 z-20 grid grid-cols-[1fr_auto_1fr] items-end pointer-events-none">
-                      {/* Left: Real-time posture coaching */}
-                      <div className="justify-self-start pointer-events-none max-w-[40vw] sm:max-w-[36vw] min-w-[100px]">
+                    {/* Bottom control dock: left feedback (mobile), center shutter, right pose % (mobile) */}
+                    <div className="absolute bottom-3 inset-x-3 z-20 grid grid-cols-[1fr_auto_1fr] items-end gap-2 pointer-events-none">
+                      {/* Left: Real-time posture coaching (shown on mobile; desktop uses sidebar) */}
+                      <div className="lg:invisible justify-self-start pointer-events-none max-w-[44vw] sm:max-w-[36vw] min-w-[96px]">
                         {isRealTimeActive &&
                         (currentPosture === "attention" ||
                           currentPosture === "salutation" ||
@@ -1773,7 +1814,7 @@ export default function Camera() {
                             >
                               {livePassed ? "✅ PASS" : "❌ FAIL"} — POSTURE
                             </div>
-                            <div className="px-1.5 py-1 space-y-px max-h-[35vh] overflow-y-auto">
+                            <div className="px-1.5 py-1 space-y-px max-h-[26dvh] overflow-y-auto">
                               {liveCorrections.map((c, i) => (
                                 <div
                                   key={`${c.bodyPart}-${i}`}
@@ -1844,7 +1885,7 @@ export default function Camera() {
                         </button>
                       </div>
 
-                      <div className="justify-self-end pointer-events-none bg-slate-900/90 backdrop-blur rounded-xl px-3 py-2 border border-purple-500/50 min-w-[78px] text-center shadow-xl">
+                      <div className="lg:invisible justify-self-end pointer-events-none bg-slate-900/90 backdrop-blur rounded-xl px-3 py-2 border border-purple-500/50 min-w-[74px] text-center shadow-xl">
                         <div
                           className={`text-lg font-black leading-none ${
                             liveScore === null
@@ -2037,6 +2078,190 @@ export default function Camera() {
                   </div>
                 </div>
               )}
+              </div>
+
+              {/* Desktop Telemetry & Coaching Sidebar */}
+              <aside className="hidden lg:flex lg:flex-col w-[360px] xl:w-[400px] h-full min-h-0 bg-slate-900/85 backdrop-blur-xl rounded-2xl border border-emerald-500/20 shadow-2xl p-5 gap-4">
+                {/* Quick Drill Switcher */}
+                <div className="grid grid-cols-3 gap-1.5 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+                  {(["attention", "salutation", "marching"] as const).map(
+                    (drillKey) => {
+                      const active = currentPosture === drillKey;
+                      const label =
+                        drillKey === "attention"
+                          ? "Attention"
+                          : drillKey === "salutation"
+                            ? "Salutation"
+                            : "Marching";
+                      return (
+                        <button
+                          key={drillKey}
+                          onClick={() => {
+                            playButtonClick();
+                            setCurrentPosture(drillKey);
+                            consecutiveGoodFramesRef.current = 0;
+                          }}
+                          className={`py-2 px-2 rounded-lg text-xs font-bold transition-all duration-200 ${
+                            active
+                              ? "bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/25"
+                              : "text-slate-300 hover:text-white hover:bg-slate-800/80"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    },
+                  )}
+                </div>
+
+                {/* Live Score Card */}
+                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                      Live Posture Score
+                    </span>
+                    <span
+                      className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
+                        !isRealTimeActive || liveScore === null
+                          ? "bg-slate-800 text-slate-300 border-slate-700"
+                          : livePassed
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
+                            : "bg-red-500/15 text-red-300 border-red-500/40"
+                      }`}
+                    >
+                      {!isRealTimeActive || liveScore === null
+                        ? "READY"
+                        : livePassed
+                          ? "PASS"
+                          : "ADJUST"}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <div
+                      className={`text-4xl font-black leading-none ${
+                        liveScore === null
+                          ? "text-slate-400"
+                          : liveScore >= 85
+                            ? "text-emerald-400"
+                            : liveScore >= 75
+                              ? "text-yellow-400"
+                              : "text-red-400"
+                      }`}
+                    >
+                      {liveScore === null ? "--%" : `${liveScore}%`}
+                    </div>
+                    <span className="text-xs font-bold text-slate-300">
+                      {liveScore === null
+                        ? "Press shutter to start"
+                        : liveScore >= 85
+                          ? "EXCELLENT"
+                          : liveScore >= 75
+                            ? "GOOD FORM"
+                            : "NEEDS ADJUSTMENT"}
+                    </span>
+                  </div>
+                  <div className="mt-3 h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        liveScore === null
+                          ? "bg-slate-700"
+                          : liveScore >= 85
+                            ? "bg-emerald-400"
+                            : liveScore >= 75
+                              ? "bg-yellow-400"
+                              : "bg-red-400"
+                      }`}
+                      style={{ width: `${liveScore ?? 0}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Live Coaching Checklist */}
+                <div className="flex-1 min-h-0 flex flex-col rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden">
+                  <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+                    <span className="text-[11px] font-bold tracking-wider text-emerald-400 uppercase">
+                      Live Posture Coaching
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {isRealTimeActive ? "Active" : "Standby"}
+                    </span>
+                  </div>
+                  <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
+                    {isRealTimeActive && liveCorrections.length > 0 ? (
+                      liveCorrections.map((c, i) => (
+                        <div
+                          key={`sidebar-${c.bodyPart}-${i}`}
+                          className={`flex items-start gap-2.5 rounded-lg px-3 py-2 text-xs leading-snug border ${
+                            c.status === "good"
+                              ? "bg-emerald-500/8 border-emerald-500/20 text-emerald-200"
+                              : c.status === "warning"
+                                ? "bg-yellow-500/10 border-yellow-500/25 text-yellow-200"
+                                : c.status === "error"
+                                  ? "bg-orange-500/10 border-orange-500/25 text-orange-200"
+                                  : "bg-red-500/12 border-red-500/30 text-red-200"
+                          }`}
+                        >
+                          <span className="shrink-0 text-sm leading-none mt-0.5">
+                            {c.icon}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold flex items-center justify-between gap-2">
+                              <span>{c.bodyPart}</span>
+                              {c.deduction > 0 && (
+                                <span className="text-[10px] font-mono opacity-75">
+                                  -{c.deduction}
+                                </span>
+                              )}
+                            </div>
+                            <p className="opacity-90 mt-0.5">{c.suggestion}</p>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="h-full flex flex-col items-center justify-center text-center px-4 py-6 text-slate-400">
+                        <p className="text-sm font-semibold text-slate-200 mb-1">
+                          {postureTypes[currentPosture]?.title}
+                        </p>
+                        <p className="text-xs leading-relaxed">
+                          {postureTypes[currentPosture]?.instructions}. Press
+                          the shutter button to begin live skeleton tracking and
+                          body-part feedback.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Sidebar Actions */}
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleManualLiveSave}
+                    disabled={
+                      !isRealTimeActive ||
+                      liveScore === null ||
+                      isSavingLiveResult ||
+                      cameraLoading ||
+                      !!cameraError
+                    }
+                    className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all duration-200 ${
+                      !isRealTimeActive ||
+                      liveScore === null ||
+                      cameraLoading ||
+                      !!cameraError
+                        ? "bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed"
+                        : "bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20"
+                    }`}
+                  >
+                    {isSavingLiveResult ? "Saving..." : "Save Scan Result"}
+                  </button>
+                  <button
+                    onClick={handleExitToDrillSelection}
+                    className="py-2.5 px-3.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+                  >
+                    Drills
+                  </button>
+                </div>
+              </aside>
             </div>
           </div>
         </>
