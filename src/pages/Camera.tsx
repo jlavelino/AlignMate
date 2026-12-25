@@ -382,9 +382,6 @@ export default function Camera() {
   const lastLiveSaveReminderAtRef = useRef<number>(0);
   const lastStatsRefreshRef = useRef<number>(0);
   const STATS_REFRESH_INTERVAL = 30000; // Refresh aggregated stats at most every 30s
-  const [apiStatus, setApiStatus] = useState<
-    "checking" | "online" | "offline" | "local"
-  >("checking");
 
   // Camera switching states
   const [currentCamera, setCurrentCamera] = useState<"front" | "back">("front");
@@ -480,7 +477,6 @@ export default function Camera() {
 
       const status = hybridPostureService.getStatus();
       if (status.localReady) {
-        setApiStatus("local");
         console.log("✅ Local models available - offline mode ready");
         return;
       }
@@ -488,14 +484,11 @@ export default function Camera() {
       const modelsAvailable =
         await hybridPostureService.checkLocalModelsAvailable();
       if (modelsAvailable) {
-        setApiStatus("local");
         console.log("✅ Local ONNX model file is accessible");
       } else {
-        setApiStatus("offline");
         console.log("⚠️ Local ONNX model file is unavailable");
       }
     } catch (error) {
-      setApiStatus("offline");
       console.log("❌ Local model status check failed:", error);
     }
   };
@@ -1471,56 +1464,23 @@ export default function Camera() {
         <>
           {/* Header */}
           <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl shadow-emerald-500/20 flex-shrink-0">
-            <div className="px-4 py-4">
-              <div className="flex items-center justify-between mb-1">
-                <div className="flex items-center space-x-2">
-                  <div
-                    className={`w-2 h-2 rounded-full ${
-                      apiStatus === "local"
-                        ? "bg-purple-400 animate-pulse"
-                        : apiStatus === "online"
-                          ? "bg-green-400 animate-pulse"
-                          : apiStatus === "offline"
-                            ? "bg-red-400"
-                            : "bg-yellow-400 animate-pulse"
-                    }`}
-                  ></div>
-                  <span className="text-xs text-emerald-100">
-                    {apiStatus === "local"
-                      ? "📱 Local AI"
-                      : apiStatus === "online"
-                        ? "API Online"
-                        : apiStatus === "offline"
-                          ? "Offline Mode"
-                          : "Checking..."}
-                  </span>
-                </div>
+            <div className="max-w-5xl mx-auto px-4 py-4 relative">
+              {/* Music Toggle Button */}
+              <button
+                onClick={() => {
+                  playButtonClick();
+                  toggleMusic();
+                }}
+                className="absolute top-1/2 right-4 -translate-y-1/2 w-9 h-9 bg-emerald-800/50 hover:bg-emerald-700/60 rounded-lg flex items-center justify-center transition-all duration-200 border border-emerald-500/30 hover:border-emerald-300/60"
+                title={isMusicEnabled ? "Music On" : "Music Off"}
+                aria-label={isMusicEnabled ? "Music On" : "Music Off"}
+              >
+                <span className="text-lg">
+                  {isMusicEnabled ? "🔊" : "🔇"}
+                </span>
+              </button>
 
-                {/* Music Toggle Button */}
-                <button
-                  onClick={() => {
-                    playButtonClick();
-                    toggleMusic();
-                  }}
-                  className="w-10 h-10 bg-emerald-800/50 hover:bg-emerald-700/50 rounded-lg flex items-center justify-center transition-all duration-200 border border-emerald-600/30 hover:border-emerald-500"
-                  title={isMusicEnabled ? "Music On" : "Music Off"}
-                >
-                  <span className="text-xl">
-                    {isMusicEnabled ? "🔊" : "🔇"}
-                  </span>
-                </button>
-
-                {/* Camera Tips */}
-                <div className="hidden sm:flex items-center space-x-1 px-2 py-1 rounded-lg bg-blue-900/30 border border-blue-500/20">
-                  <span className="text-blue-400 text-xs">💡</span>
-                  <span className="text-blue-200 text-xs">
-                    Use manual zoom controls
-                  </span>
-                </div>
-
-                <span className="text-xs text-emerald-200">Enhanced AI</span>
-              </div>
-              <h1 className="text-2xl font-black text-center text-white mb-1">
+              <h1 className="text-xl sm:text-2xl font-black text-center text-white mb-1 px-10">
                 🎯 TACTICAL POSTURE SCANNER
               </h1>
               <p className="text-emerald-100 text-center text-xs font-medium">
@@ -1532,21 +1492,121 @@ export default function Camera() {
       )}
 
       {!hasSelectedDrill ? (
-        <div className="px-4 py-4 space-y-4">
-          <div className="max-w-5xl mx-auto rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-slate-800/85 p-4 sm:p-5 shadow-2xl">
-            <h2 className="text-2xl font-black tracking-wide text-emerald-400">
-              SELECT DRILL
-            </h2>
-            <p className="text-slate-300 text-sm mt-1 mb-4">
-              Choose a drill to guide the analysis
-            </p>
+        <div className="flex-1 w-full px-4 py-4 md:py-6 flex flex-col md:justify-center">
+          {/* Mobile Layout (< md): full-width horizontal cards + compact 3-step strip */}
+          <div className="md:hidden max-w-4xl w-full mx-auto flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-3">
+              {Object.entries(postureTypes).map(([key, posture]) => {
+                const isActive = currentPosture === key;
 
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {Object.entries(postureTypes).map(
-                ([key, posture], index, entries) => {
+                return (
+                  <button
+                    key={`mobile-${key}`}
+                    onClick={() => handleSelectDrill(key)}
+                    className={`group relative w-full rounded-2xl border p-4 transition-all duration-200 flex flex-row items-center gap-3.5 text-left active:scale-[0.99] ${
+                      isActive
+                        ? "bg-emerald-500/10 border-emerald-400/70 shadow-lg shadow-emerald-500/10"
+                        : "bg-slate-900/80 border-white/10 hover:border-emerald-400/40 hover:bg-slate-900"
+                    }`}
+                  >
+                    <div
+                      className={`w-12 h-12 rounded-xl shrink-0 flex items-center justify-center border transition-colors ${
+                        isActive
+                          ? "bg-emerald-500/20 border-emerald-400/50"
+                          : "bg-slate-800/90 border-white/10 group-hover:border-emerald-400/40"
+                      }`}
+                    >
+                      <span className="text-2xl leading-none" aria-hidden="true">
+                        {key === "salutation"
+                          ? "🫡"
+                          : key === "marching"
+                            ? "🚶"
+                            : "🧍"}
+                      </span>
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-white font-bold text-base leading-tight">
+                          {posture.title}
+                        </span>
+                        {isActive && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
+                            Selected
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-slate-400 text-xs mt-1 leading-snug line-clamp-2">
+                        {posture.instructions}
+                      </p>
+                    </div>
+
+                    <svg
+                      className="w-5 h-5 shrink-0 text-slate-500 group-hover:text-emerald-400 transition-colors"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path d="M9 18l6-6-6-6" />
+                    </svg>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5">
+              <p className="text-[11px] font-bold tracking-[0.16em] text-slate-400 uppercase mb-3">
+                How It Works
+              </p>
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-xl bg-slate-950/60 border border-white/5 p-2.5">
+                  <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center justify-center mb-2">
+                    1
+                  </div>
+                  <div className="text-white text-xs font-bold">Select</div>
+                  <p className="text-slate-400 text-[11px] leading-snug mt-0.5">
+                    Pick a drill above
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-950/60 border border-white/5 p-2.5">
+                  <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center justify-center mb-2">
+                    2
+                  </div>
+                  <div className="text-white text-xs font-bold">Align</div>
+                  <p className="text-slate-400 text-[11px] leading-snug mt-0.5">
+                    Keep full body in frame
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-950/60 border border-white/5 p-2.5">
+                  <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center justify-center mb-2">
+                    3
+                  </div>
+                  <div className="text-white text-xs font-bold">Scan</div>
+                  <p className="text-slate-400 text-[11px] leading-snug mt-0.5">
+                    Follow live coaching
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop / Web Layout (md+): classic wide 3-column SELECT DRILL + HOW IT WORKS */}
+          <div className="hidden md:flex flex-col gap-4 max-w-5xl w-full mx-auto">
+            <div className="rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-slate-800/85 p-5 shadow-2xl">
+              <h2 className="text-2xl font-black tracking-wide text-emerald-400">
+                SELECT DRILL
+              </h2>
+              <p className="text-slate-300 text-sm mt-1 mb-4">
+                Choose a drill to guide the analysis
+              </p>
+
+              <div className="grid grid-cols-3 gap-3">
+                {Object.entries(postureTypes).map(([key, posture]) => {
                   const isActive = currentPosture === key;
-                  const isLastOddCard =
-                    entries.length % 2 === 1 && index === entries.length - 1;
                   const drillIcon =
                     key === "salutation"
                       ? "🫡"
@@ -1556,13 +1616,9 @@ export default function Camera() {
 
                   return (
                     <button
-                      key={key}
+                      key={`desktop-${key}`}
                       onClick={() => handleSelectDrill(key)}
                       className={`relative w-full rounded-2xl border p-4 min-h-[128px] transition-all duration-200 flex flex-col items-center justify-center text-center ${
-                        isLastOddCard
-                          ? "col-span-2 md:col-span-1 justify-self-center max-w-[220px] md:max-w-none"
-                          : ""
-                      } ${
                         isActive
                           ? "bg-emerald-500/15 border-emerald-400 shadow-lg shadow-emerald-500/20"
                           : "bg-slate-800/75 border-slate-600/80 hover:border-emerald-400/70"
@@ -1579,39 +1635,39 @@ export default function Camera() {
                       )}
                     </button>
                   );
-                },
-              )}
+                })}
+              </div>
             </div>
-          </div>
 
-          <div className="max-w-5xl mx-auto rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-slate-800/85 p-4 sm:p-5 shadow-2xl">
-            <h3 className="text-center text-2xl font-black tracking-wide text-emerald-400 mb-4">
-              HOW IT WORKS
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-slate-100">
-              <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
-                <div className="text-emerald-400 text-xl font-black mb-1">
-                  1. Select Drill
+            <div className="rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-slate-800/85 p-5 shadow-2xl">
+              <h3 className="text-center text-2xl font-black tracking-wide text-emerald-400 mb-4">
+                HOW IT WORKS
+              </h3>
+              <div className="grid grid-cols-3 gap-4 text-slate-100">
+                <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
+                  <div className="text-emerald-400 text-xl font-black mb-1">
+                    1. Select Drill
+                  </div>
+                  <p className="text-slate-300 text-sm">
+                    Choose the drill you want to practice.
+                  </p>
                 </div>
-                <p className="text-slate-300 text-sm">
-                  Choose the drill you want to practice.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
-                <div className="text-emerald-400 text-xl font-black mb-1">
-                  2. Position Yourself
+                <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
+                  <div className="text-emerald-400 text-xl font-black mb-1">
+                    2. Position Yourself
+                  </div>
+                  <p className="text-slate-300 text-sm">
+                    Align your full body in the frame.
+                  </p>
                 </div>
-                <p className="text-slate-300 text-sm">
-                  Align your full body in the frame.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
-                <div className="text-emerald-400 text-xl font-black mb-1">
-                  3. Start Scan
+                <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
+                  <div className="text-emerald-400 text-xl font-black mb-1">
+                    3. Start Scan
+                  </div>
+                  <p className="text-slate-300 text-sm">
+                    Get real-time feedback on your posture.
+                  </p>
                 </div>
-                <p className="text-slate-300 text-sm">
-                  Get real-time feedback on your posture.
-                </p>
               </div>
             </div>
           </div>
@@ -1672,7 +1728,7 @@ export default function Camera() {
                     <div
                       className={`absolute inset-0 border-4 rounded-lg pointer-events-none z-10 transition-all duration-300 ${
                         liveScore && liveScore >= 75
-                          ? "border-emerald-500 animate-pulse shadow-lg shadow-emerald-500/50"
+                          ? "border-emerald-500 shadow-lg shadow-emerald-500/40"
                           : "border-purple-500/30"
                       }`}
                     ></div>
@@ -1763,7 +1819,7 @@ export default function Camera() {
                         <span
                           className={`w-2 h-2 rounded-full shrink-0 ${
                             isRealTimeActive
-                              ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+                              ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
                               : "bg-slate-400"
                           }`}
                         />
