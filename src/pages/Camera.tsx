@@ -84,7 +84,7 @@ export default function Camera() {
           }
         } catch (backendError) {
           console.warn(
-            `âš ï¸ Failed to initialize TF backend: ${backend}`,
+            `⚠️ Failed to initialize TF backend: ${backend}`,
             backendError,
           );
         }
@@ -119,12 +119,12 @@ export default function Camera() {
           });
           detectorLoaded = true;
           console.log(
-            `âœ… MoveNet loaded (${modelType}) on backend: ${tfBackendRef.current}`,
+            `✅ MoveNet loaded (${modelType}) on backend: ${tfBackendRef.current}`,
           );
           break;
         } catch (modelError) {
           lastDetectorError = modelError;
-          console.warn(`âš ï¸ MoveNet model failed: ${modelType}`, modelError);
+          console.warn(`⚠️ MoveNet model failed: ${modelType}`, modelError);
         }
       }
 
@@ -135,7 +135,7 @@ export default function Camera() {
         );
       }
     } catch (err) {
-      console.error("âŒ Failed to load MoveNet:", err);
+      console.error("❌ Failed to load MoveNet:", err);
       toast.error("Failed to load AI Model");
     }
   };
@@ -371,7 +371,7 @@ export default function Camera() {
   const marchLockedPassRef = useRef<boolean>(false);
   const scoreAnalysisBusyRef = useRef<boolean>(false);
   const lastScoreAnalysisAtRef = useRef<number>(0);
-  const latestSkeletonKeypointsRef = useRef<any[]>([]);
+  const latestSkeletonKeypointsRef = useRef<CustomKeypoint[]>([]);
   const latestOverlayScoreRef = useRef<number>(0);
   const lastSaveTimeRef = useRef<number>(0);
   const consecutiveGoodFramesRef = useRef<number>(0);
@@ -476,12 +476,12 @@ export default function Camera() {
   // Function to check local ONNX posture model availability
   const checkApiStatus = async () => {
     try {
-      console.log("ðŸ” Checking local posture model status...");
+      console.log("🔍 Checking local posture model status...");
 
       const status = hybridPostureService.getStatus();
       if (status.localReady) {
         setApiStatus("local");
-        console.log("âœ… Local models available - offline mode ready");
+        console.log("✅ Local models available - offline mode ready");
         return;
       }
 
@@ -489,14 +489,14 @@ export default function Camera() {
         await hybridPostureService.checkLocalModelsAvailable();
       if (modelsAvailable) {
         setApiStatus("local");
-        console.log("âœ… Local ONNX model file is accessible");
+        console.log("✅ Local ONNX model file is accessible");
       } else {
         setApiStatus("offline");
-        console.log("âš ï¸ Local ONNX model file is unavailable");
+        console.log("⚠️ Local ONNX model file is unavailable");
       }
     } catch (error) {
       setApiStatus("offline");
-      console.log("âŒ Local model status check failed:", error);
+      console.log("❌ Local model status check failed:", error);
     }
   };
 
@@ -511,7 +511,7 @@ export default function Camera() {
     if (!hasSelectedDrill) return;
 
     const initializeCamera = async () => {
-      showLoading("ðŸ—ï¸ INITIALIZING SYSTEM", "Loading posture AI & Camera...", {
+      showLoading("🏗️ INITIALIZING SYSTEM", "Loading posture AI & Camera...", {
         showProgress: true,
         progress: 0,
       });
@@ -520,11 +520,11 @@ export default function Camera() {
         updateProgress(20);
 
         // [SKELETON VISUALIZATION] Keep MoveNet loaded for live skeleton overlay.
-        console.log("ðŸ”„ Initializing MoveNet skeleton visualizer...");
+        console.log("🔄 Initializing MoveNet skeleton visualizer...");
         await loadMoveNet();
 
         // [SCORING UPGRADE] Hybrid/local scorer remains the source of score/save logic.
-        console.log("ðŸ”„ Initializing hybrid/local posture scorer...");
+        console.log("🔄 Initializing hybrid/local posture scorer...");
         // [DETECTION FIX] Load ONNX posture model before any real-time analysis.
         // Without this, hybrid service returns fallback (0% / no person detected).
         await hybridPostureService.initialize("nano");
@@ -599,7 +599,7 @@ export default function Camera() {
           data: { session },
         } = await supabase.auth.getSession();
         if (session?.user) {
-          console.log("ðŸ—“ï¸ Checking if weekly aggregation is needed...");
+          console.log("🗓️ Checking if weekly aggregation is needed...");
           await checkAndRunWeeklyAggregation(session.user.id);
         }
       } catch (error) {
@@ -632,7 +632,7 @@ export default function Camera() {
   useEffect(() => {
     if (isScanning) {
       showLoading(
-        "ðŸŽ¯ TACTICAL SCAN IN PROGRESS...",
+        "🎯 TACTICAL SCAN IN PROGRESS...",
         "Capturing image data...",
         { showProgress: true, progress: 0 },
       );
@@ -688,8 +688,8 @@ export default function Camera() {
 
       const hasBackDetected = !!backCamera || videoDevices.length > 1;
       setHasBackCamera(hasBackDetected);
-      console.log("ðŸ“· Available cameras:", videoDevices.length);
-      console.log("ðŸ“· Back camera detected:", hasBackDetected);
+      console.log("📷 Available cameras:", videoDevices.length);
+      console.log("📷 Back camera detected:", hasBackDetected);
       return { hasBackCamera: hasBackDetected };
     } catch (error) {
       console.error("Error detecting cameras:", error);
@@ -700,14 +700,14 @@ export default function Camera() {
   // Function to switch camera
   const switchCamera = async () => {
     playButtonClick();
-    showLoading("ðŸ“¹ CAMERA SWITCH", "Switching camera view...", {
+    showLoading("📹 CAMERA SWITCH", "Switching camera view...", {
       showProgress: true,
       progress: 0,
     });
 
     const newCamera = currentCamera === "front" ? "back" : "front";
     setCurrentCamera(newCamera);
-    console.log("ðŸ”„ Switching to", newCamera, "camera");
+    console.log("🔄 Switching to", newCamera, "camera");
 
     updateProgress(50);
 
@@ -720,13 +720,13 @@ export default function Camera() {
 
       // Show success toast
       playSuccess();
-      toast.success(`ðŸ“¹ Camera switched to ${newCamera} view!`, {
-        icon: newCamera === "front" ? "ðŸ¤³" : "ðŸ“·",
+      toast.success(`📹 Camera switched to ${newCamera} view!`, {
+        icon: newCamera === "front" ? "🤳" : "📷",
       });
     } catch (error) {
       console.error("Error switching camera:", error);
       playError();
-      toast.error("âŒ Failed to switch camera. Please try again.");
+      toast.error("❌ Failed to switch camera. Please try again.");
     } finally {
       hideLoading();
     }
@@ -874,7 +874,7 @@ export default function Camera() {
 
       // Use simple constraints - avoid strict aspectRatio which causes digital zoom/crop on mobile
       const prefersPortrait = isMobileBrowser;
-      let videoConstraints: MediaTrackConstraints = {
+      const videoConstraints: MediaTrackConstraints = {
         width: prefersPortrait
           ? { ideal: 720 }
           : { ideal: 1280 },
@@ -961,7 +961,7 @@ export default function Camera() {
   };
 
   const captureImage = (): string | null => {
-    console.log("ðŸ“¸ Capturing image at:", new Date().toLocaleTimeString());
+    console.log("📸 Capturing image at:", new Date().toLocaleTimeString());
     if (!videoRef.current) return null;
 
     const canvas = document.createElement("canvas");
@@ -987,7 +987,7 @@ export default function Camera() {
 
     if (isRealTimeActive) {
       // Stop real-time detection
-      console.log("ðŸ›‘ STOPPING real-time detection...");
+      console.log("🛑 STOPPING real-time detection...");
 
       // Update ref FIRST to stop async operations immediately
       isRealTimeActiveRef.current = false;
@@ -1022,10 +1022,10 @@ export default function Camera() {
       // Show ideal pose guide when detection stops
       setTimeout(() => drawIdealPoseGuide(), 100);
 
-      console.log("âœ… Real-time detection STOPPED");
+      console.log("✅ Real-time detection STOPPED");
     } else {
       // Start real-time detection
-      console.log("â–¶ï¸ STARTING real-time detection...");
+      console.log("▶️ STARTING real-time detection...");
 
       // [SKELETON VISUALIZATION] Ensure MoveNet is available each time
       // the cadet starts real-time mode (recovery after hot-reload/dispose).
@@ -1052,12 +1052,20 @@ export default function Camera() {
       smoothedScoreRef.current = 0;
       autoSaveCountRef.current = 0;
       lastStatsRefreshRef.current = 0;
-      console.log("âœ… Real-time detection STARTED");
+      console.log("✅ Real-time detection STARTED");
     }
   };
 
   // Save posture result to database
-  const savePostureResult = async (result: any, postureType: string) => {
+  const savePostureResult = async (
+    result: {
+      overall_score: number;
+      success: boolean;
+      feedback: string;
+      confidence?: number;
+    },
+    postureType: string,
+  ) => {
     try {
       const {
         data: { session },
@@ -1080,7 +1088,7 @@ export default function Camera() {
       if (scanError) {
         console.error("Error saving scan result:", scanError);
       } else {
-        console.log("âœ… Posture result saved to database");
+        console.log("✅ Posture result saved to database");
         // Throttle expensive aggregate refresh to reduce UI lag.
         const now = Date.now();
         if (now - lastStatsRefreshRef.current >= STATS_REFRESH_INTERVAL) {
@@ -1104,7 +1112,7 @@ export default function Camera() {
 
     const now = Date.now();
     if (now - lastManualSaveAtRef.current < MANUAL_LIVE_SAVE_COOLDOWN_MS) {
-      toast("Please wait a few seconds before saving again.", { icon: "â±ï¸" });
+      toast("Please wait a few seconds before saving again.", { icon: "⏱️" });
       return;
     }
 
@@ -1124,7 +1132,7 @@ export default function Camera() {
       lastLiveSaveReminderAtRef.current = now;
       playSuccess();
       toast.success(
-        `ðŸ’¾ Saved ${currentPosture.toUpperCase()} result (${liveScore}%)`,
+        `💾 Saved ${currentPosture.toUpperCase()} result (${liveScore}%)`,
       );
     } catch (error) {
       console.error("Error in handleManualLiveSave:", error);
@@ -1164,7 +1172,7 @@ export default function Camera() {
     const now = Date.now();
     if (now - lastLiveSaveReminderAtRef.current >= LIVE_SAVE_REMINDER_MS) {
       toast("Tap Save Result to record weekly stats.", {
-        icon: "ðŸ’¾",
+        icon: "💾",
         duration: 2500,
       });
       lastLiveSaveReminderAtRef.current = now;
@@ -1173,11 +1181,11 @@ export default function Camera() {
 
   const handleScan = async (): Promise<void> => {
     const scanId = Date.now();
-    console.log(`ðŸŽ¯ Starting scan #${scanId}`);
+    console.log(`🎯 Starting scan #${scanId}`);
 
     // Prevent multiple simultaneous scans
     if (isScanning) {
-      console.log(`ðŸš« Scan #${scanId} blocked - scan already in progress`);
+      console.log(`🚫 Scan #${scanId} blocked - scan already in progress`);
       return;
     }
 
@@ -1214,11 +1222,11 @@ export default function Camera() {
 
       updateProgress(50);
 
-      // Use Hybrid Posture Service (Local Models â†’ API â†’ Fallback)
+      // Use Hybrid Posture Service (Local Models → API → Fallback)
       let scanResult;
 
       console.log(
-        "ðŸš€ Analyzing posture with hybrid service... (SCAN ID:",
+        "🚀 Analyzing posture with hybrid service... (SCAN ID:",
         Date.now(),
         ")",
       );
@@ -1233,7 +1241,7 @@ export default function Camera() {
 
         // Log actual model score
         console.log(
-          `âœ… Scan complete | Score: ${hybridResult.overall_score}% | Source: ${hybridResult.source} | Model: ${hybridResult.model_used} | Confidence: ${(hybridResult.confidence * 100).toFixed(0)}%`,
+          `✅ Scan complete | Score: ${hybridResult.overall_score}% | Source: ${hybridResult.source} | Model: ${hybridResult.model_used} | Confidence: ${(hybridResult.confidence * 100).toFixed(0)}%`,
         );
 
         scanResult = {
@@ -1241,7 +1249,7 @@ export default function Camera() {
           score: hybridResult.overall_score,
           feedback:
             hybridResult.feedback +
-            ` [${hybridResult.source === "local" ? "ðŸ“± Local AI" : hybridResult.source === "api" ? "â˜ï¸ Cloud API" : "ðŸ”„ Offline"}]`,
+            ` [${hybridResult.source === "local" ? "📱 Local AI" : hybridResult.source === "api" ? "☁️ Cloud API" : "🔄 Offline"}]`,
           posture: currentPosture,
           confidence: hybridResult.confidence,
           recommendations: hybridResult.recommendations,
@@ -1249,7 +1257,7 @@ export default function Camera() {
           image: imageData,
         };
       } catch (error) {
-        console.error("âŒ Hybrid service failed completely:", error);
+        console.error("❌ Hybrid service failed completely:", error);
 
         updateProgress(60);
 
@@ -1257,7 +1265,7 @@ export default function Camera() {
         scanResult = {
           success: false,
           score: 0,
-          feedback: `Unable to analyze posture - detection failed [âš ï¸ Error]`,
+          feedback: `Unable to analyze posture - detection failed [⚠️ Error]`,
           posture: currentPosture,
           confidence: 0,
           recommendations: [
@@ -1270,7 +1278,7 @@ export default function Camera() {
           image: imageData,
         };
 
-        console.log("âŒ Detection failed, returning zero score");
+        console.log("❌ Detection failed, returning zero score");
       }
 
       updateProgress(85);
@@ -1279,16 +1287,16 @@ export default function Camera() {
 
       // Show toast notification based on scan result
       if (scanResult.success) {
-        toast.success(`ðŸŽ¯ EXCELLENT POSTURE! Score: ${scanResult.score}%`, {
+        toast.success(`🎯 EXCELLENT POSTURE! Score: ${scanResult.score}%`, {
           duration: 5000,
-          icon: "ðŸ†",
+          icon: "🏆",
         });
       } else {
         toast.error(
-          `ðŸ“Š Posture needs improvement. Score: ${scanResult.score}%`,
+          `📊 Posture needs improvement. Score: ${scanResult.score}%`,
           {
             duration: 5000,
-            icon: "ðŸ’ª",
+            icon: "💪",
           },
         );
       }
@@ -1313,7 +1321,7 @@ export default function Camera() {
 
           if (scanError) {
             console.error("Error saving scan result:", scanError);
-            toast.error("âš ï¸ Scan completed but failed to save to history", {
+            toast.error("⚠️ Scan completed but failed to save to history", {
               duration: 4000,
             });
             setScanResult({
@@ -1332,9 +1340,9 @@ export default function Camera() {
             // Show database save success (only for successful scans to avoid spam)
             if (scanResult.success) {
               setTimeout(() => {
-                toast.success("ðŸ’¾ Scan result saved to history!", {
+                toast.success("💾 Scan result saved to history!", {
                   duration: 3000,
-                  icon: "âœ…",
+                  icon: "✅",
                 });
               }, 1000); // Delay to not interfere with main scan result toast
             }
@@ -1343,7 +1351,7 @@ export default function Camera() {
       } catch (dbError) {
         console.error("Error saving scan result:", dbError);
         toast.error(
-          "ðŸ”Œ Database connection error. Scan completed but not saved.",
+          "🔌 Database connection error. Scan completed but not saved.",
           {
             duration: 5000,
           },
@@ -1370,7 +1378,7 @@ export default function Camera() {
         posture: currentPosture,
       });
     } finally {
-      console.log(`âœ… Scan completed, setting isScanning to false`);
+      console.log(`✅ Scan completed, setting isScanning to false`);
       setIsScanning(false);
       hideLoading();
     }
@@ -1379,7 +1387,7 @@ export default function Camera() {
   // Legacy countdown scan function (kept for potential future use)
   // const handleScanWithCountdown = () => {
   //   if (isScanning || scanCountdown !== null) {
-  //     console.log('ðŸš« Scan or countdown already in progress, ignoring...')
+  //     console.log('🚫 Scan or countdown already in progress, ignoring...')
   //     return
   //   }
   //   setScanCountdown(5)
@@ -1473,7 +1481,7 @@ export default function Camera() {
                   ></div>
                   <span className="text-xs text-emerald-100">
                     {apiStatus === "local"
-                      ? "ðŸ“± Local AI"
+                      ? "📱 Local AI"
                       : apiStatus === "online"
                         ? "API Online"
                         : apiStatus === "offline"
@@ -1492,13 +1500,13 @@ export default function Camera() {
                   title={isMusicEnabled ? "Music On" : "Music Off"}
                 >
                   <span className="text-xl">
-                    {isMusicEnabled ? "ðŸ”Š" : "ðŸ”‡"}
+                    {isMusicEnabled ? "🔊" : "🔇"}
                   </span>
                 </button>
 
                 {/* Camera Tips */}
                 <div className="hidden sm:flex items-center space-x-1 px-2 py-1 rounded-lg bg-blue-900/30 border border-blue-500/20">
-                  <span className="text-blue-400 text-xs">ðŸ’¡</span>
+                  <span className="text-blue-400 text-xs">💡</span>
                   <span className="text-blue-200 text-xs">
                     Use manual zoom controls
                   </span>
@@ -1507,10 +1515,10 @@ export default function Camera() {
                 <span className="text-xs text-emerald-200">Enhanced AI</span>
               </div>
               <h1 className="text-2xl font-black text-center text-white mb-1">
-                ðŸŽ¯ TACTICAL POSTURE SCANNER
+                🎯 TACTICAL POSTURE SCANNER
               </h1>
               <p className="text-emerald-100 text-center text-xs font-medium">
-                Portrait Mode â€¢ 9:16 Body Scanning â€¢ Railway API
+                Portrait Mode • 9:16 Body Scanning • Railway API
               </p>
             </div>
           </div>
@@ -1535,10 +1543,10 @@ export default function Camera() {
                     entries.length % 2 === 1 && index === entries.length - 1;
                   const drillIcon =
                     key === "salutation"
-                      ? "ðŸ«¡"
+                      ? "🫡"
                       : key === "marching"
-                        ? "ðŸš¶"
-                        : "ðŸ§";
+                        ? "🚶"
+                        : "🧍";
 
                   return (
                     <button
@@ -1560,7 +1568,7 @@ export default function Camera() {
                       </div>
                       {isActive && (
                         <span className="absolute top-3 right-3 w-8 h-8 rounded-full bg-emerald-400 text-slate-900 font-black flex items-center justify-center">
-                          âœ“
+                          ✓
                         </span>
                       )}
                     </button>
@@ -1638,7 +1646,7 @@ export default function Camera() {
                       onClick={retryCamera}
                       className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white px-6 py-3 rounded-xl font-bold hover:from-emerald-600 hover:to-emerald-700 transition-all duration-300 shadow-lg"
                     >
-                      ðŸ”„ {cameraError.action}
+                      🔄 {cameraError.action}
                     </button>
                   </div>
                 </div>
@@ -1700,7 +1708,7 @@ export default function Camera() {
                         aria-label={`Switch to ${currentCamera === "front" ? "back" : "front"} camera`}
                       >
                         <span className="text-lg">
-                          {currentCamera === "front" ? "ðŸ“·" : "ðŸ¤³"}
+                          {currentCamera === "front" ? "📷" : "🤳"}
                         </span>
                       </button>
                     )}
@@ -1713,16 +1721,16 @@ export default function Camera() {
                         title="Back"
                         className="bg-slate-800/95 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-md border border-slate-500/70 pointer-events-auto"
                       >
-                        â†
+                        ←
                       </button>
 
                       <div className="justify-self-center bg-slate-900/90 backdrop-blur rounded-lg px-3 py-2 border border-emerald-500/30 max-w-full">
                         <div className="text-emerald-400 text-sm font-bold text-center whitespace-nowrap overflow-hidden text-ellipsis">
                           {currentPosture === "salutation" &&
-                            "ðŸ«¡ SALUTATION POSE"}
-                          {currentPosture === "marching" && "ðŸš¶ MARCHING POSE"}
+                            "🫡 SALUTATION POSE"}
+                          {currentPosture === "marching" && "🚶 MARCHING POSE"}
                           {currentPosture === "attention" &&
-                            "ðŸ§ ATTENTION POSE"}
+                            "🧍 ATTENTION POSE"}
                         </div>
                       </div>
 
@@ -1746,7 +1754,7 @@ export default function Camera() {
                               : "bg-emerald-600/90 hover:bg-emerald-500 border-emerald-400 text-white"
                         }`}
                       >
-                        {isSavingLiveResult ? "Saving..." : "ðŸ’¾ Save"}
+                        {isSavingLiveResult ? "Saving..." : "💾 Save"}
                       </button>
                     </div>
 
@@ -1763,7 +1771,7 @@ export default function Camera() {
                             <div
                               className={`px-2 py-1 text-[9px] font-black tracking-wider ${livePassed ? "bg-emerald-600/80 text-emerald-50" : "bg-red-600/70 text-red-50"}`}
                             >
-                              {livePassed ? "âœ… PASS" : "âŒ FAIL"} â€” POSTURE
+                              {livePassed ? "✅ PASS" : "❌ FAIL"} — POSTURE
                             </div>
                             <div className="px-1.5 py-1 space-y-px max-h-[35vh] overflow-y-auto">
                               {liveCorrections.map((c, i) => (
@@ -1778,7 +1786,7 @@ export default function Camera() {
                                     <span className="font-bold">
                                       {c.bodyPart}
                                     </span>
-                                    <span className="mx-0.5 opacity-50">â€”</span>
+                                    <span className="mx-0.5 opacity-50">—</span>
                                     <span className="opacity-90">
                                       {c.suggestion}
                                     </span>
@@ -1868,12 +1876,12 @@ export default function Camera() {
                       <div className="text-center">
                         <div className="w-16 h-16 mx-auto mb-4 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin"></div>
                         <p className="text-emerald-400 font-bold">
-                          ðŸ” INITIALIZING {currentCamera.toUpperCase()}{" "}
+                          🔍 INITIALIZING {currentCamera.toUpperCase()}{" "}
                           CAMERA...
                         </p>
                         {hasBackCamera && (
                           <p className="text-emerald-300 text-xs mt-2">
-                            ðŸ“· {availableCameras.length} camera
+                            📷 {availableCameras.length} camera
                             {availableCameras.length !== 1 ? "s" : ""} detected
                           </p>
                         )}
@@ -1888,7 +1896,7 @@ export default function Camera() {
                           <div className="flex items-center space-x-3">
                             <div className="w-8 h-8 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin"></div>
                             <span className="text-emerald-400 font-bold text-lg">
-                              ðŸ” SCANNING POSTURE...
+                              🔍 SCANNING POSTURE...
                             </span>
                           </div>
                         </div>
@@ -1964,7 +1972,7 @@ export default function Camera() {
                       {scanResult.image && (
                         <div className="mb-5">
                           <div className="text-xs text-slate-400 font-bold mb-2">
-                            ðŸ“¸ CAPTURED FRAME
+                            📸 CAPTURED FRAME
                           </div>
                           <img
                             src={scanResult.image}
@@ -1980,7 +1988,7 @@ export default function Camera() {
                         scanResult.recommendations.length > 0 && (
                           <div className="mb-6">
                             <h4 className="text-emerald-400 text-sm font-bold mb-2">
-                              ðŸ“‹ RECOMMENDATIONS:
+                              📋 RECOMMENDATIONS:
                             </h4>
                             <ul className="text-slate-300 text-xs space-y-1">
                               {scanResult.recommendations.map((rec, index) => (
@@ -1989,7 +1997,7 @@ export default function Camera() {
                                   className="flex items-start space-x-2"
                                 >
                                   <span className="text-emerald-400 mt-0.5">
-                                    â€¢
+                                    •
                                   </span>
                                   <span>{rec}</span>
                                 </li>
@@ -2001,7 +2009,7 @@ export default function Camera() {
                         onClick={resetScan}
                         className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 text-white py-4 px-4 rounded-xl font-black hover:from-emerald-600 hover:to-emerald-700 transition-all duration-300 shadow-2xl shadow-emerald-500/25"
                       >
-                        ðŸ”„ RESCAN POSTURE
+                        🔄 RESCAN POSTURE
                       </button>
                     </div>
                   </div>

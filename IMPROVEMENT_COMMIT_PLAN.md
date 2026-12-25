@@ -172,6 +172,6 @@ git push
 - [x] Commit 10 — Wire shared keypoint & skeleton modules
 - [x] Commit 11 — Wire extracted drill scorers
 - [x] Commit 12 — Remove remaining unused components & services
-- [ ] Commit 13 — Fix remaining ESLint & TypeScript `any` errors
+- [x] Commit 13 — Fix remaining ESLint & TypeScript `any` errors
 - [ ] Commit 14 — Add unit tests for drill scoring math
 - [ ] Commit 15 — Consolidate SQL schema & update audit docs
