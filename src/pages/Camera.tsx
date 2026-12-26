@@ -63,9 +63,13 @@ export default function Camera() {
   // --- 1. DEFINE MOVENET LOADER ---
   const loadMoveNet = async () => {
     try {
-      const isMobileDevice =
-        typeof navigator !== "undefined" &&
-        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      // Avoid 16-bit float texture precision loss on Android/mobile GPUs
+      // which causes MoveNet limb keypoints (shoulders/arms/knees) to drop out.
+      try {
+        tf.env().set("WEBGL_FORCE_F16_TEXTURES", false);
+      } catch {
+        // Ignore if environment flag is unavailable
+      }
 
       // Prefer WebGL, then gracefully fall back to CPU for mobile/browser compatibility.
       const backendCandidates = ["webgl", "cpu"] as const;
@@ -95,18 +99,13 @@ export default function Camera() {
       }
       tfBackendRef.current = activeBackend;
 
-      // Create the detector
+      // Create the detector — use Thunder on both mobile & desktop for reliable limb accuracy
+      // (especially on dark uniforms), falling back to Lightning only if Thunder fails.
       const model = poseDetection.SupportedModels.MoveNet;
-
-      const modelCandidates = isMobileDevice
-        ? [
-            poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
-            poseDetection.movenet.modelType.SINGLEPOSE_THUNDER,
-          ]
-        : [
-            poseDetection.movenet.modelType.SINGLEPOSE_THUNDER,
-            poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
-          ];
+      const modelCandidates = [
+        poseDetection.movenet.modelType.SINGLEPOSE_THUNDER,
+        poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
+      ];
 
       let detectorLoaded = false;
       let lastDetectorError: unknown;
