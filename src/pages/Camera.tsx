@@ -60,17 +60,12 @@ interface PostureTypes {
 export default function Camera() {
   const detectorRef = useRef<poseDetection.PoseDetector | null>(null);
   const tfBackendRef = useRef<string>("webgl");
+  const detectorModelTypeRef = useRef<string | null>(null);
+  const detectionErrorCountRef = useRef<number>(0);
+  const detectorFallbackInProgressRef = useRef<boolean>(false);
   // --- 1. DEFINE MOVENET LOADER ---
-  const loadMoveNet = async () => {
+  const loadMoveNet = async (forceLightning = false) => {
     try {
-      // Avoid 16-bit float texture precision loss on Android/mobile GPUs
-      // which causes MoveNet limb keypoints (shoulders/arms/knees) to drop out.
-      try {
-        tf.env().set("WEBGL_FORCE_F16_TEXTURES", false);
-      } catch {
-        // Ignore if environment flag is unavailable
-      }
-
       // Prefer WebGL, then gracefully fall back to CPU for mobile/browser compatibility.
       const backendCandidates = ["webgl", "cpu"] as const;
       let backendReady = false;
@@ -99,23 +94,46 @@ export default function Camera() {
       }
       tfBackendRef.current = activeBackend;
 
-      // Create the detector — use Thunder on both mobile & desktop for reliable limb accuracy
-      // (especially on dark uniforms), falling back to Lightning only if Thunder fails.
+      // Create the detector — try Thunder first for better limb accuracy,
+      // but verify it with a warm-up inference and fall back to Lightning
+      // if the device's GPU can't run it.
       const model = poseDetection.SupportedModels.MoveNet;
-      const modelCandidates = [
-        poseDetection.movenet.modelType.SINGLEPOSE_THUNDER,
-        poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
-      ];
+      const modelCandidates = forceLightning
+        ? [poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING]
+        : [
+            poseDetection.movenet.modelType.SINGLEPOSE_THUNDER,
+            poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
+          ];
+
+      if (detectorRef.current) {
+        try {
+          detectorRef.current.dispose();
+        } catch {
+          // ignore dispose errors
+        }
+        detectorRef.current = null;
+      }
 
       let detectorLoaded = false;
       let lastDetectorError: unknown;
 
       for (const modelType of modelCandidates) {
+        let candidate: poseDetection.PoseDetector | null = null;
         try {
-          detectorRef.current = await poseDetection.createDetector(model, {
+          candidate = await poseDetection.createDetector(model, {
             modelType,
             enableSmoothing: true,
           });
+
+          // Warm-up inference: surfaces GPU/shader failures before going live.
+          const warmupCanvas = document.createElement("canvas");
+          warmupCanvas.width = 256;
+          warmupCanvas.height = 256;
+          await candidate.estimatePoses(warmupCanvas);
+
+          detectorRef.current = candidate;
+          detectorModelTypeRef.current = modelType;
+          detectionErrorCountRef.current = 0;
           detectorLoaded = true;
           console.log(
             `✅ MoveNet loaded (${modelType}) on backend: ${tfBackendRef.current}`,
@@ -124,6 +142,13 @@ export default function Camera() {
         } catch (modelError) {
           lastDetectorError = modelError;
           console.warn(`⚠️ MoveNet model failed: ${modelType}`, modelError);
+          if (candidate) {
+            try {
+              candidate.dispose();
+            } catch {
+              // ignore dispose errors
+            }
+          }
         }
       }
 
@@ -141,12 +166,18 @@ export default function Camera() {
 
   // --- 2. DEFINE DETECTION LOOP ---
   const runDetection = async () => {
+    if (!isRealTimeActiveRef.current) {
+      return;
+    }
+
     if (
-      !isRealTimeActiveRef.current ||
       !detectorRef.current ||
       !videoRef.current ||
-      videoRef.current.readyState < 2
+      videoRef.current.readyState < 2 ||
+      videoRef.current.videoWidth === 0 ||
+      videoRef.current.videoHeight === 0
     ) {
+      animationFrameRef.current = requestAnimationFrame(runDetection);
       return;
     }
 
@@ -291,6 +322,7 @@ export default function Camera() {
           lastCorrectionsJsonRef.current = correctionsJson;
           correctionsDebounceRef.current = now;
         }
+        detectionErrorCountRef.current = 0;
         latestErrorKeypointsRef.current = result.errorKeypointIndices;
         latestWarningKeypointsRef.current = result.warningKeypointIndices;
 
@@ -310,6 +342,24 @@ export default function Camera() {
       }
     } catch (error) {
       console.error("Detection error:", error);
+      detectionErrorCountRef.current += 1;
+
+      // If the heavier model keeps failing at runtime, switch to Lightning automatically.
+      if (
+        detectionErrorCountRef.current >= 5 &&
+        !detectorFallbackInProgressRef.current &&
+        detectorModelTypeRef.current !==
+          poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING
+      ) {
+        detectorFallbackInProgressRef.current = true;
+        console.warn("⚠️ Switching to MoveNet Lightning after repeated errors");
+        try {
+          await loadMoveNet(true);
+        } finally {
+          detectorFallbackInProgressRef.current = false;
+          detectionErrorCountRef.current = 0;
+        }
+      }
     }
 
     if (isRealTimeActiveRef.current) {
