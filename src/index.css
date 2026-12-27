@@ -2,10 +2,10 @@
 
 /* Added military-themed design tokens and custom styling */
 :root {
-  --background: #ffffff;
-  --foreground: #374151;
-  --card: #f8fafc;
-  --card-foreground: #1f2937;
+  --background: #020617;
+  --foreground: #f8fafc;
+  --card: #0f172a;
+  --card-foreground: #f8fafc;
   --primary: #374151;
   --primary-foreground: #ffffff;
   --secondary: #6366f1;
@@ -70,6 +70,7 @@
   }
 }
 
+html,
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans",
@@ -78,6 +79,8 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--background);
   color: var(--foreground);
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Added custom utility classes for military theme */

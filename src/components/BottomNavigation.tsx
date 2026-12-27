@@ -82,11 +82,11 @@ export const BottomNavigation = () => {
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed bottom-0 left-0 right-0 h-16 bg-slate-950/92 border-t border-emerald-500/25 backdrop-blur-xl z-50 shadow-2xl shadow-black/40"
+      className="fixed bottom-0 left-0 right-0 bg-slate-950/92 border-t border-emerald-500/25 backdrop-blur-xl z-50 shadow-2xl shadow-black/40 pb-[env(safe-area-inset-bottom)]"
     >
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-400/45 to-transparent" />
 
-      <div className="flex h-full max-w-3xl mx-auto relative">
+      <div className="flex h-16 max-w-3xl mx-auto relative">
         {navItems.map((item, index) => {
           const isActive =
             location.pathname.toLowerCase() === item.path.toLowerCase()
