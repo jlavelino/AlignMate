@@ -197,7 +197,7 @@ const Auth = () => {
       <div className="absolute bottom-20 left-20 text-emerald-600/20 text-5xl animate-pulse delay-2000">🫡</div>
       <div className="absolute bottom-10 right-10 text-green-500/20 text-3xl animate-pulse delay-500">🏆</div>
       <div className="absolute top-1/2 left-5 text-emerald-400/15 text-8xl animate-pulse delay-1500">🎯</div>
-      <div className="absolute top-1/3 right-5 text-green-600/15 text-7xl animate-pulse delay-2500">�️</div>
+      <div className="absolute top-1/3 right-5 text-green-600/15 text-7xl animate-pulse delay-2500">🛡️</div>
 
       <div className="w-full max-w-md relative z-10">
         {/* Header */}
@@ -261,7 +261,7 @@ const Auth = () => {
                       name="firstName"
                       value={formData.firstName}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
+                      className="w-full px-4 py-3 text-base bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
                       placeholder="John"
                       required={!isLogin}
                     />
@@ -273,7 +273,7 @@ const Auth = () => {
                       name="lastName"
                       value={formData.lastName}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
+                      className="w-full px-4 py-3 text-base bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
                       placeholder="Doe"
                       required={!isLogin}
                     />
@@ -288,7 +288,7 @@ const Auth = () => {
                       name="idNumber"
                       value={formData.idNumber}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
+                      className="w-full px-4 py-3 text-base bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
                       placeholder="221-01682"
                       required={!isLogin}
                     />
@@ -300,7 +300,7 @@ const Auth = () => {
                       name="age"
                       value={formData.age}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-3 bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
+                      className="w-full px-4 py-3 text-base bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
                       placeholder="25"
                       min="18"
                       max="65"
@@ -319,7 +319,7 @@ const Auth = () => {
                 name="email"
                 value={formData.email}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
+                className="w-full px-4 py-3 text-base bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
                 placeholder="john.doe@military.gov"
                 required
               />
@@ -333,7 +333,7 @@ const Auth = () => {
                 name="password"
                 value={formData.password}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
+                className="w-full px-4 py-3 text-base bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
                 placeholder="••••••••"
                 required
               />
@@ -348,7 +348,7 @@ const Auth = () => {
                   name="confirmPassword"
                   value={formData.confirmPassword}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-3 bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
+                  className="w-full px-4 py-3 text-base bg-white/10 border border-emerald-500/30 rounded-xl text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-300"
                   placeholder="••••••••"
                   required={!isLogin}
                 />

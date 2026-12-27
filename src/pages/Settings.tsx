@@ -64,19 +64,32 @@ export const Settings = () => {
 
   if (loading.profile) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center relative overflow-hidden">
-        {/* Military grid background */}
-        <div className="absolute inset-0">
-          <div className="absolute inset-0 bg-[linear-gradient(rgba(5,150,105,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(5,150,105,0.03)_1px,transparent_1px)] bg-[size:20px_20px]"></div>
-          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 via-transparent to-emerald-500/5"></div>
+      <div className="min-h-[calc(100dvh-4rem)] bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+        <div className="bg-slate-950/85 border-b border-white/10">
+          <div className="max-w-3xl mx-auto px-4 py-4 flex items-center gap-3 animate-pulse">
+            <div className="w-10 h-10 rounded-xl bg-slate-800" />
+            <div className="space-y-1.5">
+              <div className="h-5 w-24 bg-slate-800 rounded" />
+              <div className="h-3 w-40 bg-slate-800/80 rounded" />
+            </div>
+          </div>
         </div>
-        <div className="text-center relative">
-          <div className="w-16 h-16 border-4 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin mx-auto mb-6"></div>
-          <p className="text-white text-xl font-bold">LOADING CONFIG...</p>
-          <div className="flex items-center justify-center space-x-2 mt-3">
-            <div className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce"></div>
-            <div className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce delay-100"></div>
-            <div className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce delay-200"></div>
+        <div className="max-w-3xl mx-auto px-4 py-5 space-y-5 animate-pulse">
+          <div className="bg-slate-900/80 rounded-2xl border border-white/10 p-4 space-y-4">
+            <div className="flex items-center gap-3.5">
+              <div className="w-14 h-14 rounded-2xl bg-slate-800" />
+              <div className="space-y-2 flex-1">
+                <div className="h-4 w-36 bg-slate-800 rounded" />
+                <div className="h-3 w-24 bg-slate-800/80 rounded" />
+              </div>
+            </div>
+            <div className="h-10 bg-slate-800/70 rounded-xl" />
+            <div className="h-10 bg-slate-800/70 rounded-xl" />
+            <div className="h-10 bg-slate-800/70 rounded-xl" />
+          </div>
+          <div className="bg-slate-900/80 rounded-2xl border border-white/10 p-4 space-y-3">
+            <div className="h-4 w-32 bg-slate-800 rounded" />
+            <div className="h-12 bg-slate-800/70 rounded-xl" />
           </div>
         </div>
       </div>
