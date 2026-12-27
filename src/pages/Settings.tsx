@@ -5,22 +5,10 @@ import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import AudioControls from '../components/AudioControls';
 import { useAudio } from '../contexts/AudioContext';
-
-// Military-themed avatar options from public assets
-const AVATAR_OPTIONS = [
-  { id: 'soldier', name: 'Soldier', path: '/avatars/soldier.png' },
-  { id: 'cadet', name: 'Cadet', path: '/avatars/cadet.png' },
-  { id: 'helmet', name: 'Helmet', path: '/avatars/helmet.png' },
-  { id: 'badge', name: 'Badge', path: '/avatars/badge.png' },
-  { id: 'girl', name: 'Female Officer', path: '/avatars/girl.png' },
-  { id: 'gun', name: 'Weapon Specialist', path: '/avatars/gun.png' },
-  { id: 'tank', name: 'Tank Commander', path: '/avatars/tank.png' },
-  { id: 'parachute', name: 'Paratrooper', path: '/avatars/parachute.png' },
-  { id: 'flag', name: 'Flag Bearer', path: '/avatars/flag.png' },
-  { id: 'aim', name: 'Marksman', path: '/avatars/aim.png' }
-] as const;
-
-const STORAGE_KEY = 'alignmate_selected_avatar';
+import AvatarSelectorModal, {
+  AVATAR_OPTIONS,
+  AVATAR_STORAGE_KEY as STORAGE_KEY,
+} from '../components/AvatarSelectorModal';
 
 export const Settings = () => {
   const navigate = useNavigate();
@@ -268,77 +256,14 @@ export const Settings = () => {
         </button>
       </div>
 
-      {/* Avatar Selector Modal */}
-      {showAvatarSelector && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gradient-to-br from-slate-800/95 to-slate-900/95 backdrop-blur-xl rounded-2xl p-6 max-w-2xl w-full border border-emerald-500/30 shadow-2xl max-h-[80vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white text-sm">🎭</span>
-                </div>
-                <h3 className="text-xl font-black text-white">SELECT AVATAR</h3>
-              </div>
-              <button
-                onClick={() => {
-                  playButtonClick();
-                  setShowAvatarSelector(false);
-                }}
-                className="text-gray-400 hover:text-white transition-colors p-2 hover:bg-slate-700/50 rounded-lg"
-              >
-                <span className="text-xl">✕</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-              {AVATAR_OPTIONS.map((avatar) => {
-                const isSelected = selectedAvatar === avatar.id;
-                return (
-                  <button
-                    key={avatar.id}
-                    onClick={() => {
-                      playButtonClick();
-                      handleAvatarSelect(avatar.id);
-                    }}
-                    className={`relative p-3 rounded-xl transition-all duration-200 transform hover:scale-105 ${
-                      isSelected
-                        ? 'bg-emerald-500/20 border-2 border-emerald-500 shadow-lg shadow-emerald-500/25'
-                        : 'bg-slate-700/50 border-2 border-slate-600 hover:border-emerald-400 hover:bg-slate-600/50'
-                    }`}
-                  >
-                    <img
-                      src={avatar.path}
-                      alt={avatar.name}
-                      className="w-full aspect-square rounded-lg object-cover mb-2"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.style.display = 'none';
-                      }}
-                    />
-                    <p className="text-white text-xs font-bold text-center">{avatar.name}</p>
-                    {isSelected && (
-                      <div className="absolute top-1 right-1 w-6 h-6 bg-emerald-500 rounded-full flex items-center justify-center shadow-lg">
-                        <span className="text-white text-xs">✓</span>
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-6 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
-              <div className="flex items-center space-x-2 mb-2">
-                <span className="text-emerald-400">🔒</span>
-                <p className="text-emerald-300 text-sm font-bold">Security Note</p>
-              </div>
-              <p className="text-emerald-200 text-xs">
-                Avatars are stored locally in your browser and use secure military-themed assets.
-                No file uploads are allowed to prevent security vulnerabilities.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Shared Mobile Bottom-Sheet Avatar Selector */}
+      <AvatarSelectorModal
+        isOpen={showAvatarSelector}
+        selectedAvatar={selectedAvatar}
+        onSelect={handleAvatarSelect}
+        onClose={() => setShowAvatarSelector(false)}
+        onButtonClick={playButtonClick}
+      />
     </div>
   );
 };
