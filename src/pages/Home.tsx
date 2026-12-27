@@ -79,13 +79,40 @@ const Home: React.FC = () => {
     return <ErrorFallback error={error} onRetry={handleRetry} />
   }
 
-  // Loading state
+  // Loading skeleton state
   if (loading.profile && !profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-900">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-white text-xl">Loading...</p>
+      <div className="min-h-[calc(100dvh-4rem)] bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 px-4 py-5 sm:p-6">
+        <div className="max-w-4xl mx-auto space-y-5 animate-pulse">
+          <div className="bg-slate-900/80 rounded-2xl p-5 border border-white/10 flex items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-slate-800 shrink-0" />
+            <div className="flex-1 space-y-2">
+              <div className="h-3 w-24 bg-slate-800 rounded" />
+              <div className="h-5 w-40 bg-slate-800 rounded" />
+              <div className="h-3 w-52 bg-slate-800/80 rounded" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="bg-slate-900/80 rounded-2xl p-4 border border-white/10 space-y-2">
+                <div className="h-3 w-20 bg-slate-800 rounded" />
+                <div className="h-7 w-14 bg-slate-800 rounded" />
+              </div>
+            ))}
+          </div>
+          <div className="bg-slate-900/80 rounded-2xl p-4 border border-white/10 space-y-3">
+            <div className="h-12 w-full bg-slate-800 rounded-xl" />
+            <div className="grid grid-cols-3 gap-2">
+              <div className="h-9 bg-slate-800/80 rounded-xl" />
+              <div className="h-9 bg-slate-800/80 rounded-xl" />
+              <div className="h-9 bg-slate-800/80 rounded-xl" />
+            </div>
+          </div>
+          <div className="bg-slate-900/80 rounded-2xl p-5 border border-white/10 space-y-3">
+            <div className="h-5 w-32 bg-slate-800 rounded" />
+            <div className="h-14 bg-slate-800/70 rounded-xl" />
+            <div className="h-14 bg-slate-800/70 rounded-xl" />
+          </div>
         </div>
       </div>
     )
