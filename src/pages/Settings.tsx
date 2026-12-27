@@ -96,242 +96,249 @@ export const Settings = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 relative overflow-hidden">
-      {/* Military grid background */}
-      <div className="absolute inset-0">
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(5,150,105,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(5,150,105,0.03)_1px,transparent_1px)] bg-[size:20px_20px]"></div>
-        <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 via-transparent to-emerald-500/5"></div>
-        <div className="absolute top-0 left-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-0 right-0 w-96 h-96 bg-emerald-500/5 rounded-full blur-3xl"></div>
-      </div>
-
-      {/* Header */}
-      <div className="relative bg-gradient-to-r from-slate-800/90 to-slate-900/90 backdrop-blur-xl border-b border-emerald-500/30 p-6 shadow-2xl">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl flex items-center justify-center shadow-2xl">
-              <span className="text-white text-2xl">⚙️</span>
-            </div>
-            <div>
-              <h1 className="text-white text-2xl font-black">SETTINGS</h1>
-              <p className="text-emerald-300 font-bold">System Configuration</p>
-            </div>
+    <div className="min-h-[calc(100dvh-4rem)] bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+      {/* Compact Header */}
+      <header className="bg-slate-950/85 backdrop-blur-xl border-b border-white/10">
+        <div className="max-w-3xl mx-auto px-4 py-4 flex items-center gap-3">
+          <div className="w-10 h-10 bg-emerald-500/15 border border-emerald-500/30 rounded-xl flex items-center justify-center text-emerald-400">
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
           </div>
-          
-          <button 
-            onClick={() => {
-              playButtonClick()
-              navigate('/home')
-            }}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl font-bold transition-all duration-300 shadow-xl"
-          >
-            ← BACK
-          </button>
+          <div>
+            <h1 className="text-white text-xl font-extrabold leading-tight">Settings</h1>
+            <p className="text-slate-400 text-xs">Account &amp; System Configuration</p>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <div className="relative p-6 space-y-6">
-        {/* User Profile */}
-        <div className="bg-gradient-to-br from-slate-800/90 to-slate-900/90 backdrop-blur-xl rounded-2xl p-6 border border-emerald-500/20 shadow-2xl shadow-emerald-500/10">
-          <div className="flex items-center space-x-3 mb-6">
-            <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl flex items-center justify-center shadow-xl">
-              <span className="text-white text-sm">👤</span>
-            </div>
-            <h2 className="text-white text-xl font-black">PROFILE INFO</h2>
+      <div className="max-w-3xl mx-auto px-4 py-5 space-y-5">
+        {/* Profile Section — compact native grouped list */}
+        <section className="bg-slate-900/85 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden shadow-xl">
+          <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between">
+            <h2 className="text-[11px] font-bold tracking-[0.16em] text-emerald-400 uppercase">
+              Profile Information
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                playButtonClick();
+                setShowAvatarSelector(true);
+              }}
+              className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
+            >
+              Change Avatar
+            </button>
           </div>
-          
+
           {profile && (
-            <div className="space-y-4">
-              {/* Avatar Display */}
-              <div className="flex items-center space-x-4 mb-6">
-                <div className="relative">
+            <div>
+              {/* Avatar Row */}
+              <div className="px-4 py-3.5 flex items-center gap-3.5 border-b border-white/5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playButtonClick();
+                    setShowAvatarSelector(true);
+                  }}
+                  className="relative shrink-0 active:scale-95 transition-transform"
+                  aria-label="Change avatar"
+                >
                   <img
                     src={currentAvatar.path}
                     alt={currentAvatar.name}
-                    className="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-500/50"
+                    className="w-14 h-14 rounded-2xl object-cover border-2 border-emerald-500/50"
                     onError={(e) => {
-                      const target = e.target as HTMLImageElement
-                      target.src = AVATAR_OPTIONS[0].path // Fallback to first avatar
+                      const target = e.target as HTMLImageElement;
+                      target.src = AVATAR_OPTIONS[0].path;
                     }}
                   />
-                  <button
-                    onClick={() => {
-                      playButtonClick()
-                      setShowAvatarSelector(true)
-                    }}
-                    className="absolute -bottom-1 -right-1 w-6 h-6 bg-emerald-500 hover:bg-emerald-600 rounded-full flex items-center justify-center transition-colors duration-200 shadow-lg"
-                  >
-                    <span className="text-white text-xs">✏️</span>
-                  </button>
-                </div>
-                <div>
-                  <p className="text-white font-bold">Current Avatar</p>
-                  <p className="text-emerald-300 text-sm">{currentAvatar.name}</p>
-                  <p className="text-emerald-400 text-xs font-mono">ID: {currentAvatar.id}</p>
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-emerald-500 text-slate-950 rounded-full flex items-center justify-center text-[10px] font-black border-2 border-slate-900">
+                    ✎
+                  </span>
+                </button>
+                <div className="min-w-0">
+                  <p className="text-white font-bold text-base truncate">
+                    {`${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'Cadet'}
+                  </p>
+                  <p className="text-emerald-300 text-xs font-medium">
+                    Avatar: {currentAvatar.name}
+                  </p>
                 </div>
               </div>
-              
-              {/* Profile Fields */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-                  <label className="text-emerald-300 text-sm font-bold">FIRST NAME</label>
-                  <p className="text-white text-lg font-bold">{profile.first_name}</p>
+
+              {/* Native Grouped Rows */}
+              <div className="divide-y divide-white/5 text-sm">
+                <div className="px-4 py-3 flex items-center justify-between gap-4">
+                  <span className="text-slate-400 shrink-0">Email</span>
+                  <span className="text-white font-medium truncate text-right">
+                    {profile.email || '—'}
+                  </span>
                 </div>
-                <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-                  <label className="text-emerald-300 text-sm font-bold">LAST NAME</label>
-                  <p className="text-white text-lg font-bold">{profile.last_name}</p>
+                <div className="px-4 py-3 flex items-center justify-between gap-4">
+                  <span className="text-slate-400 shrink-0">ID Number</span>
+                  <span className="text-white font-medium truncate text-right">
+                    {profile.id_number || '—'}
+                  </span>
                 </div>
-                <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-                  <label className="text-emerald-300 text-sm font-bold">EMAIL</label>
-                  <p className="text-white text-lg font-bold">{profile.email}</p>
-                </div>
-                <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-                  <label className="text-emerald-300 text-sm font-bold">ID NUMBER</label>
-                  <p className="text-white text-lg font-bold">{profile.id_number}</p>
-                </div>
-                <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-                  <label className="text-emerald-300 text-sm font-bold">AGE</label>
-                  <p className="text-white text-lg font-bold">{profile.age}</p>
-                </div>
-                <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-                  <label className="text-emerald-300 text-sm font-bold">SELECTED AVATAR</label>
-                  <p className="text-white text-sm font-bold">{currentAvatar.name}</p>
-                  <p className="text-emerald-300 text-xs">Stored locally in browser</p>
+                <div className="px-4 py-3 flex items-center justify-between gap-4">
+                  <span className="text-slate-400 shrink-0">Age</span>
+                  <span className="text-white font-medium text-right">
+                    {profile.age ?? '—'}
+                  </span>
                 </div>
               </div>
             </div>
           )}
-        </div>
+        </section>
 
         {/* Audio Controls Section */}
-        <div className="bg-gradient-to-br from-slate-800/90 to-slate-900/90 backdrop-blur-xl rounded-2xl p-6 border border-emerald-500/20 shadow-2xl shadow-emerald-500/10">
-          <div className="flex items-center space-x-3 mb-6">
-            <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl flex items-center justify-center shadow-xl">
-              <span className="text-white text-sm">🎧</span>
-            </div>
-            <h2 className="text-white text-xl font-black">AUDIO SETTINGS</h2>
+        <section className="bg-slate-900/85 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden shadow-xl">
+          <div className="px-4 py-3 border-b border-white/5">
+            <h2 className="text-[11px] font-bold tracking-[0.16em] text-emerald-400 uppercase">
+              Audio Settings
+            </h2>
           </div>
-          
-          <AudioControls />
-        </div>
+          <div className="p-4">
+            <AudioControls />
+          </div>
+        </section>
 
-        {/* Performance Statistics */}
-        <div className="bg-gradient-to-br from-slate-800/90 to-slate-900/90 backdrop-blur-xl rounded-2xl p-6 border border-emerald-500/20 shadow-2xl shadow-emerald-500/10">
-          <div className="flex items-center space-x-3 mb-6">
-            <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl flex items-center justify-center shadow-xl">
-              <span className="text-white text-sm">📊</span>
-            </div>
-            <h2 className="text-white text-xl font-black">PERFORMANCE STATS</h2>
+        {/* Performance Summary */}
+        <section className="bg-slate-900/85 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden shadow-xl">
+          <div className="px-4 py-3 border-b border-white/5">
+            <h2 className="text-[11px] font-bold tracking-[0.16em] text-emerald-400 uppercase">
+              Performance Summary
+            </h2>
           </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-              <div className="text-2xl font-black text-emerald-400">{stats.total_scans}</div>
-              <div className="text-emerald-300 text-sm font-bold">TOTAL SCANS</div>
+          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="bg-slate-950/60 rounded-xl p-3 border border-white/5">
+              <div className="text-xl font-black text-emerald-400">{stats.total_scans}</div>
+              <div className="text-slate-400 text-[11px] font-semibold mt-0.5">Total Scans</div>
             </div>
-            <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-              <div className="text-2xl font-black text-emerald-400">{stats.avg_score}%</div>
-              <div className="text-emerald-300 text-sm font-bold">AVG SCORE</div>
+            <div className="bg-slate-950/60 rounded-xl p-3 border border-white/5">
+              <div className="text-xl font-black text-emerald-400">{stats.avg_score}%</div>
+              <div className="text-slate-400 text-[11px] font-semibold mt-0.5">Avg Score</div>
             </div>
-            <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-              <div className="text-2xl font-black text-emerald-400">{stats.best_score}%</div>
-              <div className="text-emerald-300 text-sm font-bold">BEST SCORE</div>
+            <div className="bg-slate-950/60 rounded-xl p-3 border border-white/5">
+              <div className="text-xl font-black text-emerald-400">{stats.best_score}%</div>
+              <div className="text-slate-400 text-[11px] font-semibold mt-0.5">Best Score</div>
             </div>
-            <div className="bg-slate-900/50 rounded-xl p-4 border border-emerald-500/20">
-              <div className="text-2xl font-black text-emerald-400">{stats.streak_days}</div>
-              <div className="text-emerald-300 text-sm font-bold">STREAK DAYS</div>
+            <div className="bg-slate-950/60 rounded-xl p-3 border border-white/5">
+              <div className="text-xl font-black text-emerald-400">{stats.streak_days}</div>
+              <div className="text-slate-400 text-[11px] font-semibold mt-0.5">Streak Days</div>
             </div>
           </div>
-        </div>
-
-        {/* Avatar Selector Modal */}
-        {showAvatarSelector && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-gradient-to-br from-slate-800/95 to-slate-900/95 backdrop-blur-xl rounded-2xl p-6 max-w-2xl w-full border border-emerald-500/30 shadow-2xl max-h-[80vh] overflow-y-auto">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-lg flex items-center justify-center">
-                    <span className="text-white text-sm">🎭</span>
-                  </div>
-                  <h3 className="text-xl font-black text-white">SELECT AVATAR</h3>
-                </div>
-                <button
-                  onClick={() => {
-                    playButtonClick()
-                    setShowAvatarSelector(false)
-                  }}
-                  className="text-gray-400 hover:text-white transition-colors p-2 hover:bg-slate-700/50 rounded-lg"
-                >
-                  <span className="text-xl">✕</span>
-                </button>
-              </div>
-              
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                {AVATAR_OPTIONS.map((avatar) => {
-                  const isSelected = selectedAvatar === avatar.id;
-                  return (
-                    <button
-                      key={avatar.id}
-                      onClick={() => {
-                        playButtonClick()
-                        handleAvatarSelect(avatar.id)
-                      }}
-                      className={`relative p-3 rounded-xl transition-all duration-200 transform hover:scale-105 ${
-                        isSelected 
-                          ? 'bg-emerald-500/20 border-2 border-emerald-500 shadow-lg shadow-emerald-500/25' 
-                          : 'bg-slate-700/50 border-2 border-slate-600 hover:border-emerald-400 hover:bg-slate-600/50'
-                      }`}
-                    >
-                      <img
-                        src={avatar.path}
-                        alt={avatar.name}
-                        className="w-full aspect-square rounded-lg object-cover mb-2"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          target.style.display = 'none';
-                        }}
-                      />
-                      <p className="text-white text-xs font-bold text-center">{avatar.name}</p>
-                      {isSelected && (
-                        <div className="absolute top-1 right-1 w-6 h-6 bg-emerald-500 rounded-full flex items-center justify-center shadow-lg">
-                          <span className="text-white text-xs">✓</span>
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              
-              <div className="mt-6 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
-                <div className="flex items-center space-x-2 mb-2">
-                  <span className="text-emerald-400">🔒</span>
-                  <p className="text-emerald-300 text-sm font-bold">Security Note</p>
-                </div>
-                <p className="text-emerald-200 text-xs">
-                  Avatars are stored locally in your browser and use secure military-themed assets. 
-                  No file uploads are allowed to prevent security vulnerabilities.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+        </section>
 
         {/* Sign Out Button */}
-        <div className="bg-gradient-to-br from-slate-800/90 to-slate-900/90 backdrop-blur-xl rounded-2xl p-6 border border-red-500/20 shadow-2xl shadow-red-500/10">
-          <button 
-            onClick={() => {
-              playButtonClick()
-              handleSignOut()
-            }}
-            className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-4 rounded-xl font-black hover:from-red-500 hover:to-red-600 transition-all duration-300 shadow-xl hover:shadow-red-500/25 transform hover:scale-[1.02] border border-red-500/50"
+        <button
+          type="button"
+          onClick={() => {
+            playButtonClick();
+            handleSignOut();
+          }}
+          className="w-full bg-red-500/15 hover:bg-red-500/25 active:scale-[0.98] text-red-300 border border-red-500/35 py-3.5 rounded-2xl font-bold text-sm transition-all duration-200 flex items-center justify-center gap-2"
+        >
+          <svg
+            className="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
           >
-            <div className="flex items-center justify-center space-x-2">
-              <span>🚪</span>
-              <span>SIGN OUT</span>
-            </div>
-          </button>
-        </div>
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Sign Out</span>
+        </button>
       </div>
+
+      {/* Avatar Selector Modal */}
+      {showAvatarSelector && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-gradient-to-br from-slate-800/95 to-slate-900/95 backdrop-blur-xl rounded-2xl p-6 max-w-2xl w-full border border-emerald-500/30 shadow-2xl max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center space-x-3">
+                <div className="w-8 h-8 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-lg flex items-center justify-center">
+                  <span className="text-white text-sm">🎭</span>
+                </div>
+                <h3 className="text-xl font-black text-white">SELECT AVATAR</h3>
+              </div>
+              <button
+                onClick={() => {
+                  playButtonClick();
+                  setShowAvatarSelector(false);
+                }}
+                className="text-gray-400 hover:text-white transition-colors p-2 hover:bg-slate-700/50 rounded-lg"
+              >
+                <span className="text-xl">✕</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              {AVATAR_OPTIONS.map((avatar) => {
+                const isSelected = selectedAvatar === avatar.id;
+                return (
+                  <button
+                    key={avatar.id}
+                    onClick={() => {
+                      playButtonClick();
+                      handleAvatarSelect(avatar.id);
+                    }}
+                    className={`relative p-3 rounded-xl transition-all duration-200 transform hover:scale-105 ${
+                      isSelected
+                        ? 'bg-emerald-500/20 border-2 border-emerald-500 shadow-lg shadow-emerald-500/25'
+                        : 'bg-slate-700/50 border-2 border-slate-600 hover:border-emerald-400 hover:bg-slate-600/50'
+                    }`}
+                  >
+                    <img
+                      src={avatar.path}
+                      alt={avatar.name}
+                      className="w-full aspect-square rounded-lg object-cover mb-2"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.style.display = 'none';
+                      }}
+                    />
+                    <p className="text-white text-xs font-bold text-center">{avatar.name}</p>
+                    {isSelected && (
+                      <div className="absolute top-1 right-1 w-6 h-6 bg-emerald-500 rounded-full flex items-center justify-center shadow-lg">
+                        <span className="text-white text-xs">✓</span>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-6 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
+              <div className="flex items-center space-x-2 mb-2">
+                <span className="text-emerald-400">🔒</span>
+                <p className="text-emerald-300 text-sm font-bold">Security Note</p>
+              </div>
+              <p className="text-emerald-200 text-xs">
+                Avatars are stored locally in your browser and use secure military-themed assets.
+                No file uploads are allowed to prevent security vulnerabilities.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
