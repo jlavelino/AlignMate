@@ -1542,70 +1542,124 @@ export default function Camera() {
 
       {!hasSelectedDrill ? (
         <div className="flex-1 w-full px-4 py-4 md:py-6 flex flex-col md:justify-center">
-          {/* Mobile Layout (< md): full-width horizontal cards + compact 3-step strip */}
+          {/* Mobile Layout (< md): cohesive flow with checkpoints, primary CTA, and guide */}
           <div className="md:hidden max-w-4xl w-full mx-auto flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-3">
-              {Object.entries(postureTypes).map(([key, posture]) => {
-                const isActive = currentPosture === key;
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <p className="text-[11px] font-bold tracking-[0.16em] text-emerald-400 uppercase">
+                  Select a Drill
+                </p>
+                <span className="text-[11px] text-slate-400">
+                  Tap a drill to begin
+                </span>
+              </div>
 
-                return (
-                  <button
-                    key={`mobile-${key}`}
-                    onClick={() => handleSelectDrill(key)}
-                    className={`group relative w-full rounded-2xl border p-4 transition-all duration-200 flex flex-row items-center gap-3.5 text-left active:scale-[0.99] ${
-                      isActive
-                        ? "bg-emerald-500/10 border-emerald-400/70 shadow-lg shadow-emerald-500/10"
-                        : "bg-slate-900/80 border-white/10 hover:border-emerald-400/40 hover:bg-slate-900"
-                    }`}
-                  >
-                    <div
-                      className={`w-12 h-12 rounded-xl shrink-0 flex items-center justify-center border transition-colors ${
+              <div className="grid grid-cols-1 gap-3">
+                {Object.entries(postureTypes).map(([key, posture]) => {
+                  const isActive = currentPosture === key;
+
+                  return (
+                    <button
+                      key={`mobile-${key}`}
+                      onClick={() => handleSelectDrill(key)}
+                      className={`group relative w-full rounded-2xl border p-4 transition-all duration-200 flex flex-col gap-3 text-left active:scale-[0.99] ${
                         isActive
-                          ? "bg-emerald-500/20 border-emerald-400/50"
-                          : "bg-slate-800/90 border-white/10 group-hover:border-emerald-400/40"
+                          ? "bg-emerald-500/12 border-emerald-400/70 shadow-lg shadow-emerald-500/15"
+                          : "bg-slate-900/80 border-white/10 hover:border-emerald-400/40 hover:bg-slate-900"
                       }`}
                     >
-                      <span className="text-2xl leading-none" aria-hidden="true">
-                        {key === "salutation"
-                          ? "🫡"
-                          : key === "marching"
-                            ? "🚶"
-                            : "🧍"}
-                      </span>
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-white font-bold text-base leading-tight">
-                          {posture.title}
-                        </span>
-                        {isActive && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
-                            Selected
+                      <div className="flex items-center gap-3.5 w-full">
+                        <div
+                          className={`w-12 h-12 rounded-xl shrink-0 flex items-center justify-center border transition-colors ${
+                            isActive
+                              ? "bg-emerald-500/20 border-emerald-400/50"
+                              : "bg-slate-800/90 border-white/10 group-hover:border-emerald-400/40"
+                          }`}
+                        >
+                          <span
+                            className="text-2xl leading-none"
+                            aria-hidden="true"
+                          >
+                            {key === "salutation"
+                              ? "🫡"
+                              : key === "marching"
+                                ? "🚶"
+                                : "🧍"}
                           </span>
-                        )}
-                      </div>
-                      <p className="text-slate-400 text-xs mt-1 leading-snug line-clamp-2">
-                        {posture.instructions}
-                      </p>
-                    </div>
+                        </div>
 
-                    <svg
-                      className="w-5 h-5 shrink-0 text-slate-500 group-hover:text-emerald-400 transition-colors"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path d="M9 18l6-6-6-6" />
-                    </svg>
-                  </button>
-                );
-              })}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-white font-bold text-base leading-tight">
+                              {posture.title}
+                            </span>
+                            {isActive && (
+                              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
+                                Ready
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-slate-400 text-xs mt-1 leading-snug">
+                            {posture.instructions}
+                          </p>
+                        </div>
+
+                        <svg
+                          className="w-5 h-5 shrink-0 text-slate-500 group-hover:text-emerald-400 transition-colors"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path d="M9 18l6-6-6-6" />
+                        </svg>
+                      </div>
+
+                      {/* Key checkpoints shown on the selected drill card */}
+                      {isActive && posture.checkpoints?.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-emerald-400/15">
+                          {posture.checkpoints.slice(0, 3).map((cp) => (
+                            <span
+                              key={cp}
+                              className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-950/60 text-emerald-200 border border-emerald-400/20"
+                            >
+                              ✓ {cp}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            {/* Primary Start Scan CTA */}
+            <button
+              type="button"
+              onClick={() => handleSelectDrill(currentPosture)}
+              className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.99] text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all"
+            >
+              <span>
+                Start {postureTypes[currentPosture]?.title || "Posture"} Scan
+              </span>
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </button>
 
             <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5">
               <p className="text-[11px] font-bold tracking-[0.16em] text-slate-400 uppercase mb-3">
