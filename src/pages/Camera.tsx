@@ -1572,16 +1572,26 @@ export default function Camera() {
                 {Object.entries(postureTypes).map(([key, posture]) => {
                   const isSelected = selectedDrillPreview === key;
                   return (
-                    <button
+                    <div
                       key={`mobile-${key}`}
-                      onClick={() => handleChooseDrillPreview(key)}
-                      className={`group relative w-full rounded-2xl border p-4 transition-all duration-200 flex flex-col gap-2.5 text-left active:scale-[0.99] ${
+                      className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
                         isSelected
-                          ? "bg-emerald-500/12 border-emerald-400/70 shadow-lg shadow-emerald-500/15"
+                          ? "bg-slate-900/95 border-emerald-400/70 shadow-xl shadow-emerald-500/15"
                           : "bg-slate-900/80 border-white/10 hover:border-emerald-400/50 hover:bg-emerald-500/10"
                       }`}
                     >
-                      <div className="flex items-center gap-3.5 w-full">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isSelected) {
+                            playButtonClick();
+                            setSelectedDrillPreview(null);
+                          } else {
+                            handleChooseDrillPreview(key);
+                          }
+                        }}
+                        className="group w-full p-4 flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform"
+                      >
                         <div
                           className={`w-12 h-12 rounded-xl shrink-0 flex items-center justify-center border transition-colors ${
                             isSelected
@@ -1635,120 +1645,94 @@ export default function Camera() {
                             <path d="M9 18l6-6-6-6" />
                           </svg>
                         )}
-                      </div>
-                    </button>
+                      </button>
+
+                      {/* Inline accordion preview directly beneath the selected drill */}
+                      {isSelected && (
+                        <div className="px-4 pb-4 pt-3 border-t border-emerald-500/20 space-y-3.5 bg-slate-950/35">
+                          {key === "marching" ? (
+                            <div className="grid grid-cols-2 gap-2.5">
+                              <div className="rounded-xl bg-slate-950/80 border border-white/10 p-2 flex flex-col items-center">
+                                <img
+                                  src={leftMarchingPreviewImg}
+                                  alt="Left Marching reference posture"
+                                  className="w-full h-40 object-contain rounded-lg"
+                                />
+                                <span className="text-[11px] font-semibold text-emerald-300 mt-1.5">
+                                  Left Step
+                                </span>
+                              </div>
+                              <div className="rounded-xl bg-slate-950/80 border border-white/10 p-2 flex flex-col items-center">
+                                <img
+                                  src={rightMarchingPreviewImg}
+                                  alt="Right Marching reference posture"
+                                  className="w-full h-40 object-contain rounded-lg"
+                                />
+                                <span className="text-[11px] font-semibold text-emerald-300 mt-1.5">
+                                  Right Step
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="rounded-xl bg-slate-950/80 border border-white/10 p-2 flex justify-center">
+                              <img
+                                src={
+                                  key === "salutation"
+                                    ? salutingPreviewImg
+                                    : attentionPreviewImg
+                                }
+                                alt={`${posture.title} reference posture`}
+                                className="max-h-48 w-auto object-contain rounded-lg"
+                              />
+                            </div>
+                          )}
+
+                          {/* Checkpoints */}
+                          <div className="flex flex-wrap gap-1.5">
+                            {posture.checkpoints.map((cp) => (
+                              <span
+                                key={cp}
+                                className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-200 border border-emerald-400/25"
+                              >
+                                ✓ {cp}
+                              </span>
+                            ))}
+                          </div>
+
+                          <p className="text-[11px] text-slate-400">
+                            Tip: Step 2–3 meters back so your full body (head to
+                            feet) fits inside the frame.
+                          </p>
+
+                          <button
+                            type="button"
+                            onClick={handleProceedToScanner}
+                            className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.99] text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all"
+                          >
+                            <span>Proceed to Scanner</span>
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={2.5}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                            >
+                              <path d="M5 12h14" />
+                              <path d="m12 5 7 7-7 7" />
+                            </svg>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
             </div>
 
-            {selectedDrillPreview ? (
-              <div className="rounded-2xl border border-emerald-500/35 bg-slate-900/90 backdrop-blur-xl p-4 space-y-4 shadow-2xl shadow-emerald-500/10">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-bold tracking-[0.16em] text-emerald-400 uppercase">
-                      Drill Reference Preview
-                    </p>
-                    <h3 className="text-white font-extrabold text-base mt-0.5">
-                      {postureTypes[selectedDrillPreview]?.title}
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playButtonClick();
-                      setSelectedDrillPreview(null);
-                    }}
-                    className="text-xs font-semibold text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800/80 border border-white/10"
-                  >
-                    Clear
-                  </button>
-                </div>
-
-                {/* Reference Pose Image(s) */}
-                {selectedDrillPreview === "marching" ? (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-xl bg-slate-950/80 border border-white/10 p-2 flex flex-col items-center">
-                      <img
-                        src={leftMarchingPreviewImg}
-                        alt="Left Marching reference posture"
-                        className="w-full h-44 object-contain rounded-lg"
-                      />
-                      <span className="text-[11px] font-semibold text-emerald-300 mt-1.5">
-                        Left Step
-                      </span>
-                    </div>
-                    <div className="rounded-xl bg-slate-950/80 border border-white/10 p-2 flex flex-col items-center">
-                      <img
-                        src={rightMarchingPreviewImg}
-                        alt="Right Marching reference posture"
-                        className="w-full h-44 object-contain rounded-lg"
-                      />
-                      <span className="text-[11px] font-semibold text-emerald-300 mt-1.5">
-                        Right Step
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-xl bg-slate-950/80 border border-white/10 p-2.5 flex justify-center">
-                    <img
-                      src={
-                        selectedDrillPreview === "salutation"
-                          ? salutingPreviewImg
-                          : attentionPreviewImg
-                      }
-                      alt={`${postureTypes[selectedDrillPreview]?.title} reference posture`}
-                      className="max-h-56 w-auto object-contain rounded-lg"
-                    />
-                  </div>
-                )}
-
-                {/* Checkpoints */}
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                    Key Checkpoints
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {postureTypes[selectedDrillPreview]?.checkpoints.map(
-                      (cp) => (
-                        <span
-                          key={cp}
-                          className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-200 border border-emerald-400/25"
-                        >
-                          ✓ {cp}
-                        </span>
-                      ),
-                    )}
-                  </div>
-                </div>
-
-                <p className="text-[11px] text-slate-400 bg-slate-950/60 border border-white/5 rounded-xl px-3 py-2">
-                  Tip: Step 2–3 meters back so your full body (head to feet)
-                  fits inside the camera frame.
-                </p>
-
-                <button
-                  type="button"
-                  onClick={handleProceedToScanner}
-                  className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.99] text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all"
-                >
-                  <span>Proceed to Scanner</span>
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 12h14" />
-                    <path d="m12 5 7 7-7 7" />
-                  </svg>
-                </button>
-              </div>
-            ) : (
+            {!selectedDrillPreview && (
               <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5">
                 <p className="text-[11px] font-bold tracking-[0.16em] text-slate-400 uppercase mb-3">
                   How It Works
