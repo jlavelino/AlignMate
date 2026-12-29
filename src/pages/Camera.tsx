@@ -29,6 +29,10 @@ import "@tensorflow/tfjs-converter";
 import "@tensorflow/tfjs-backend-cpu";
 import "@tensorflow/tfjs-backend-webgl";
 import * as poseDetection from "@tensorflow-models/pose-detection";
+import salutingPreviewImg from "../../drill_preview/Saluting.jpg";
+import attentionPreviewImg from "../../drill_preview/Postion of Attention.PNG";
+import leftMarchingPreviewImg from "../../drill_preview/Left Marching.PNG";
+import rightMarchingPreviewImg from "../../drill_preview/Right Marching.PNG";
 
 interface PostureType {
   title: string;
@@ -379,6 +383,9 @@ export default function Camera() {
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [currentPosture, setCurrentPosture] = useState<string>("salutation");
+  const [selectedDrillPreview, setSelectedDrillPreview] = useState<
+    string | null
+  >(null);
   const [hasSelectedDrill, setHasSelectedDrill] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<CameraError | null>(null);
   const [cameraLoading, setCameraLoading] = useState<boolean>(true);
@@ -1490,13 +1497,20 @@ export default function Camera() {
     consecutiveGoodFramesRef.current = 0;
     autoSaveCountRef.current = 0;
 
+    setSelectedDrillPreview(null);
     setHasSelectedDrill(false);
   };
 
-  const handleSelectDrill = (drillKey: string) => {
+  const handleChooseDrillPreview = (drillKey: string) => {
     playButtonClick();
+    setSelectedDrillPreview(drillKey);
+  };
+
+  const handleProceedToScanner = () => {
+    if (!selectedDrillPreview) return;
+    playButtonClick();
+    setCurrentPosture(selectedDrillPreview);
     setHasSelectedDrill(true);
-    setCurrentPosture(drillKey);
     consecutiveGoodFramesRef.current = 0;
     focusCameraSection();
   };
@@ -1556,14 +1570,25 @@ export default function Camera() {
 
               <div className="grid grid-cols-1 gap-3">
                 {Object.entries(postureTypes).map(([key, posture]) => {
+                  const isSelected = selectedDrillPreview === key;
                   return (
                     <button
                       key={`mobile-${key}`}
-                      onClick={() => handleSelectDrill(key)}
-                      className="group relative w-full rounded-2xl border p-4 transition-all duration-200 flex flex-col gap-2.5 text-left active:scale-[0.99] bg-slate-900/80 border-white/10 hover:border-emerald-400/50 hover:bg-emerald-500/10"
+                      onClick={() => handleChooseDrillPreview(key)}
+                      className={`group relative w-full rounded-2xl border p-4 transition-all duration-200 flex flex-col gap-2.5 text-left active:scale-[0.99] ${
+                        isSelected
+                          ? "bg-emerald-500/12 border-emerald-400/70 shadow-lg shadow-emerald-500/15"
+                          : "bg-slate-900/80 border-white/10 hover:border-emerald-400/50 hover:bg-emerald-500/10"
+                      }`}
                     >
                       <div className="flex items-center gap-3.5 w-full">
-                        <div className="w-12 h-12 rounded-xl shrink-0 flex items-center justify-center border transition-colors bg-slate-800/90 border-white/10 group-hover:border-emerald-400/40 group-hover:bg-emerald-500/15">
+                        <div
+                          className={`w-12 h-12 rounded-xl shrink-0 flex items-center justify-center border transition-colors ${
+                            isSelected
+                              ? "bg-emerald-500/20 border-emerald-400/50"
+                              : "bg-slate-800/90 border-white/10 group-hover:border-emerald-400/40 group-hover:bg-emerald-500/15"
+                          }`}
+                        >
                           <span
                             className="text-2xl leading-none"
                             aria-hidden="true"
@@ -1577,94 +1602,203 @@ export default function Camera() {
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <span className="text-white font-bold text-base leading-tight block">
-                            {posture.title}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-white font-bold text-base leading-tight block">
+                              {posture.title}
+                            </span>
+                            {isSelected && (
+                              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
+                                Selected
+                              </span>
+                            )}
+                          </div>
                           <p className="text-slate-400 text-xs mt-1 leading-snug">
                             {posture.instructions}
                           </p>
                         </div>
 
-                        <svg
-                          className="w-5 h-5 shrink-0 text-slate-500 group-hover:text-emerald-400 transition-colors"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth={2}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                        >
-                          <path d="M9 18l6-6-6-6" />
-                        </svg>
+                        {isSelected ? (
+                          <span className="w-6 h-6 rounded-full bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">
+                            ✓
+                          </span>
+                        ) : (
+                          <svg
+                            className="w-5 h-5 shrink-0 text-slate-500 group-hover:text-emerald-400 transition-colors"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                          >
+                            <path d="M9 18l6-6-6-6" />
+                          </svg>
+                        )}
                       </div>
-
-                      {posture.checkpoints?.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/5">
-                          {posture.checkpoints.slice(0, 3).map((cp) => (
-                            <span
-                              key={cp}
-                              className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-950/60 text-slate-300 border border-white/5"
-                            >
-                              {cp}
-                            </span>
-                          ))}
-                        </div>
-                      )}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5">
-              <p className="text-[11px] font-bold tracking-[0.16em] text-slate-400 uppercase mb-3">
-                How It Works
-              </p>
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-xl bg-slate-950/60 border border-white/5 p-2.5">
-                  <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center justify-center mb-2">
-                    1
+            {selectedDrillPreview ? (
+              <div className="rounded-2xl border border-emerald-500/35 bg-slate-900/90 backdrop-blur-xl p-4 space-y-4 shadow-2xl shadow-emerald-500/10">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold tracking-[0.16em] text-emerald-400 uppercase">
+                      Drill Reference Preview
+                    </p>
+                    <h3 className="text-white font-extrabold text-base mt-0.5">
+                      {postureTypes[selectedDrillPreview]?.title}
+                    </h3>
                   </div>
-                  <div className="text-white text-xs font-bold">Select</div>
-                  <p className="text-slate-400 text-[11px] leading-snug mt-0.5">
-                    Pick a drill above
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playButtonClick();
+                      setSelectedDrillPreview(null);
+                    }}
+                    className="text-xs font-semibold text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800/80 border border-white/10"
+                  >
+                    Clear
+                  </button>
                 </div>
-                <div className="rounded-xl bg-slate-950/60 border border-white/5 p-2.5">
-                  <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center justify-center mb-2">
-                    2
+
+                {/* Reference Pose Image(s) */}
+                {selectedDrillPreview === "marching" ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-xl bg-slate-950/80 border border-white/10 p-2 flex flex-col items-center">
+                      <img
+                        src={leftMarchingPreviewImg}
+                        alt="Left Marching reference posture"
+                        className="w-full h-44 object-contain rounded-lg"
+                      />
+                      <span className="text-[11px] font-semibold text-emerald-300 mt-1.5">
+                        Left Step
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-slate-950/80 border border-white/10 p-2 flex flex-col items-center">
+                      <img
+                        src={rightMarchingPreviewImg}
+                        alt="Right Marching reference posture"
+                        className="w-full h-44 object-contain rounded-lg"
+                      />
+                      <span className="text-[11px] font-semibold text-emerald-300 mt-1.5">
+                        Right Step
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-white text-xs font-bold">Align</div>
-                  <p className="text-slate-400 text-[11px] leading-snug mt-0.5">
-                    Keep full body in frame
+                ) : (
+                  <div className="rounded-xl bg-slate-950/80 border border-white/10 p-2.5 flex justify-center">
+                    <img
+                      src={
+                        selectedDrillPreview === "salutation"
+                          ? salutingPreviewImg
+                          : attentionPreviewImg
+                      }
+                      alt={`${postureTypes[selectedDrillPreview]?.title} reference posture`}
+                      className="max-h-56 w-auto object-contain rounded-lg"
+                    />
+                  </div>
+                )}
+
+                {/* Checkpoints */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                    Key Checkpoints
                   </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {postureTypes[selectedDrillPreview]?.checkpoints.map(
+                      (cp) => (
+                        <span
+                          key={cp}
+                          className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-200 border border-emerald-400/25"
+                        >
+                          ✓ {cp}
+                        </span>
+                      ),
+                    )}
+                  </div>
                 </div>
-                <div className="rounded-xl bg-slate-950/60 border border-white/5 p-2.5">
-                  <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center justify-center mb-2">
-                    3
+
+                <p className="text-[11px] text-slate-400 bg-slate-950/60 border border-white/5 rounded-xl px-3 py-2">
+                  Tip: Step 2–3 meters back so your full body (head to feet)
+                  fits inside the camera frame.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={handleProceedToScanner}
+                  className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.99] text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all"
+                >
+                  <span>Proceed to Scanner</span>
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14" />
+                    <path d="m12 5 7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5">
+                <p className="text-[11px] font-bold tracking-[0.16em] text-slate-400 uppercase mb-3">
+                  How It Works
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-xl bg-slate-950/60 border border-white/5 p-2.5">
+                    <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center justify-center mb-2">
+                      1
+                    </div>
+                    <div className="text-white text-xs font-bold">Select</div>
+                    <p className="text-slate-400 text-[11px] leading-snug mt-0.5">
+                      Pick a drill above
+                    </p>
                   </div>
-                  <div className="text-white text-xs font-bold">Scan</div>
-                  <p className="text-slate-400 text-[11px] leading-snug mt-0.5">
-                    Follow live coaching
-                  </p>
+                  <div className="rounded-xl bg-slate-950/60 border border-white/5 p-2.5">
+                    <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center justify-center mb-2">
+                      2
+                    </div>
+                    <div className="text-white text-xs font-bold">Preview</div>
+                    <p className="text-slate-400 text-[11px] leading-snug mt-0.5">
+                      Review target posture
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-950/60 border border-white/5 p-2.5">
+                    <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center justify-center mb-2">
+                      3
+                    </div>
+                    <div className="text-white text-xs font-bold">Scan</div>
+                    <p className="text-slate-400 text-[11px] leading-snug mt-0.5">
+                      Follow live coaching
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
-          {/* Desktop / Web Layout (md+): classic wide 3-column SELECT DRILL + HOW IT WORKS */}
+          {/* Desktop / Web Layout (md+): classic wide 3-column SELECT DRILL + inline Preview or HOW IT WORKS */}
           <div className="hidden md:flex flex-col gap-4 max-w-5xl w-full mx-auto">
             <div className="rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-slate-800/85 p-5 shadow-2xl">
               <h2 className="text-2xl font-black tracking-wide text-emerald-400">
                 SELECT DRILL
               </h2>
               <p className="text-slate-300 text-sm mt-1 mb-4">
-                Choose a drill to guide the analysis
+                Choose a drill to preview the reference posture before scanning
               </p>
 
               <div className="grid grid-cols-3 gap-3">
                 {Object.entries(postureTypes).map(([key, posture]) => {
+                  const isSelected = selectedDrillPreview === key;
                   const drillIcon =
                     key === "salutation"
                       ? "🫡"
@@ -1675,50 +1809,180 @@ export default function Camera() {
                   return (
                     <button
                       key={`desktop-${key}`}
-                      onClick={() => handleSelectDrill(key)}
-                      className="relative w-full rounded-2xl border p-4 min-h-[128px] transition-all duration-200 flex flex-col items-center justify-center text-center bg-slate-800/75 border-slate-600/80 hover:border-emerald-400/70 hover:bg-emerald-500/10 hover:shadow-lg hover:shadow-emerald-500/15"
+                      onClick={() => handleChooseDrillPreview(key)}
+                      className={`relative w-full rounded-2xl border p-4 min-h-[128px] transition-all duration-200 flex flex-col items-center justify-center text-center ${
+                        isSelected
+                          ? "bg-emerald-500/15 border-emerald-400 shadow-lg shadow-emerald-500/20"
+                          : "bg-slate-800/75 border-slate-600/80 hover:border-emerald-400/70 hover:bg-emerald-500/10"
+                      }`}
                     >
                       <div className="text-3xl mb-2">{drillIcon}</div>
                       <div className="text-white font-extrabold text-lg leading-tight text-center">
                         {posture.title}
                       </div>
+                      {isSelected && (
+                        <span className="absolute top-3 right-3 w-7 h-7 rounded-full bg-emerald-400 text-slate-900 font-black text-sm flex items-center justify-center">
+                          ✓
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-slate-800/85 p-5 shadow-2xl">
-              <h3 className="text-center text-2xl font-black tracking-wide text-emerald-400 mb-4">
-                HOW IT WORKS
-              </h3>
-              <div className="grid grid-cols-3 gap-4 text-slate-100">
-                <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
-                  <div className="text-emerald-400 text-xl font-black mb-1">
-                    1. Select Drill
+            {selectedDrillPreview ? (
+              <div className="rounded-3xl border border-emerald-500/35 bg-gradient-to-br from-slate-900/95 via-slate-900/85 to-slate-800/90 p-5 shadow-2xl">
+                <div className="grid grid-cols-12 gap-6 items-center">
+                  {/* Left: Reference Image(s) */}
+                  <div className="col-span-5">
+                    {selectedDrillPreview === "marching" ? (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="rounded-2xl bg-slate-950/80 border border-white/10 p-2.5 flex flex-col items-center">
+                          <img
+                            src={leftMarchingPreviewImg}
+                            alt="Left Marching reference posture"
+                            className="w-full h-56 object-contain rounded-lg"
+                          />
+                          <span className="text-xs font-semibold text-emerald-300 mt-2">
+                            Left Step
+                          </span>
+                        </div>
+                        <div className="rounded-2xl bg-slate-950/80 border border-white/10 p-2.5 flex flex-col items-center">
+                          <img
+                            src={rightMarchingPreviewImg}
+                            alt="Right Marching reference posture"
+                            className="w-full h-56 object-contain rounded-lg"
+                          />
+                          <span className="text-xs font-semibold text-emerald-300 mt-2">
+                            Right Step
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl bg-slate-950/80 border border-white/10 p-3 flex justify-center">
+                        <img
+                          src={
+                            selectedDrillPreview === "salutation"
+                              ? salutingPreviewImg
+                              : attentionPreviewImg
+                          }
+                          alt={`${postureTypes[selectedDrillPreview]?.title} reference posture`}
+                          className="h-64 w-auto object-contain rounded-lg"
+                        />
+                      </div>
+                    )}
                   </div>
-                  <p className="text-slate-300 text-sm">
-                    Choose the drill you want to practice.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
-                  <div className="text-emerald-400 text-xl font-black mb-1">
-                    2. Position Yourself
+
+                  {/* Right: Briefing, Checkpoints & Proceed CTA */}
+                  <div className="col-span-7 flex flex-col gap-4">
+                    <div>
+                      <p className="text-xs font-bold tracking-[0.16em] text-emerald-400 uppercase">
+                        Drill Reference Preview
+                      </p>
+                      <h3 className="text-2xl font-black text-white mt-1">
+                        {postureTypes[selectedDrillPreview]?.title}
+                      </h3>
+                      <p className="text-slate-300 text-sm mt-1">
+                        {postureTypes[selectedDrillPreview]?.instructions}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-bold tracking-wider text-slate-400 uppercase mb-2">
+                        What the AI Checks
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {postureTypes[selectedDrillPreview]?.checkpoints.map(
+                          (cp) => (
+                            <div
+                              key={cp}
+                              className="flex items-center gap-2 rounded-xl bg-slate-950/60 border border-emerald-500/20 px-3 py-2 text-xs text-emerald-200 font-medium"
+                            >
+                              <span className="text-emerald-400 font-bold">
+                                ✓
+                              </span>
+                              <span>{cp}</span>
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-400">
+                      Stand 2–3 meters back so your full body (head to feet) is
+                      clearly visible in the frame.
+                    </p>
+
+                    <div className="flex items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleProceedToScanner}
+                        className="flex-1 py-3.5 px-6 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.99] text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all"
+                      >
+                        <span>Proceed to Scanner</span>
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2.5}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path d="M5 12h14" />
+                          <path d="m12 5 7 7-7 7" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playButtonClick();
+                          setSelectedDrillPreview(null);
+                        }}
+                        className="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-sm font-bold transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-slate-300 text-sm">
-                    Align your full body in the frame.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
-                  <div className="text-emerald-400 text-xl font-black mb-1">
-                    3. Start Scan
-                  </div>
-                  <p className="text-slate-300 text-sm">
-                    Get real-time feedback on your posture.
-                  </p>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-slate-800/85 p-5 shadow-2xl">
+                <h3 className="text-center text-2xl font-black tracking-wide text-emerald-400 mb-4">
+                  HOW IT WORKS
+                </h3>
+                <div className="grid grid-cols-3 gap-4 text-slate-100">
+                  <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
+                    <div className="text-emerald-400 text-xl font-black mb-1">
+                      1. Select Drill
+                    </div>
+                    <p className="text-slate-300 text-sm">
+                      Choose the drill you want to practice and review the
+                      reference pose.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
+                    <div className="text-emerald-400 text-xl font-black mb-1">
+                      2. Position Yourself
+                    </div>
+                    <p className="text-slate-300 text-sm">
+                      Align your full body in the frame.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/55 p-4">
+                    <div className="text-emerald-400 text-xl font-black mb-1">
+                      3. Start Scan
+                    </div>
+                    <p className="text-slate-300 text-sm">
+                      Get real-time feedback on your posture.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       ) : (
